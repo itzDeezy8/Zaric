@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="stormGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#a855f7" stop-opacity="0.75"/>
+      <stop offset="75%" stop-color="#6b21a8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#07070c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#08070f"/>
+      <stop offset="55%" stop-color="#110d1e"/>
+      <stop offset="100%" stop-color="#050509"/>
+    </linearGradient>
+    <linearGradient id="galaxyBolt" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#faf5ff"/>
+      <stop offset="45%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#7e22ce"/>
+    </linearGradient>
+    <filter id="stormFilter">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bgGrad)"/>
+  <rect width="508" height="508" x="2" y="2" rx="106" fill="none" stroke="#2c2244" stroke-width="3"/>
+
+  <circle cx="256" cy="256" r="196" fill="url(#stormGlow)"/>
+
+  <!-- Starlight specks -->
+  <circle cx="156" cy="148" r="2.5" fill="#f3e8ff" opacity="0.8"/>
+  <circle cx="362" cy="162" r="2" fill="#d8b4fe" opacity="0.75"/>
+  <circle cx="142" cy="340" r="2" fill="#d8b4fe" opacity="0.65"/>
+  <circle cx="372" cy="348" r="3" fill="#faf5ff" opacity="0.8"/>
+
+  <!-- Storm Diamond Crest -->
+  <polygon points="256,82 414,256 256,430 98,256" fill="none" stroke="#a855f7" stroke-width="2.5" opacity="0.55"/>
+  <polygon points="256,118 380,256 256,394 132,256" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="10 8" opacity="0.5"/>
+
+  <!-- Galaxy-Purple Lightning Bolt -->
+  <g filter="url(#stormFilter)">
+    <path d="M 284 96 L 178 268 L 246 268 L 222 416 L 342 234 L 270 234 Z" fill="url(#galaxyBolt)"/>
+  </g>
+</svg>

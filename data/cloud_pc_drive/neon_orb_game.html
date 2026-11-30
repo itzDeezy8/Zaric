@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Neon Orb Arena</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050814; color: #f8fafc; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { border: 1px solid #1e293b; border-radius: 12px; background: radial-gradient(circle at center, #0f172a, #020617); max-width: 96vw; max-height: 78vh; }
+  .hud { display: flex; gap: 18px; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="hud"><span>Score: <strong id="sc">0</strong></span><span>Drag or Move Pointer to Collect Orbs</span></div>
+  <canvas id="c" width="520" height="340"></canvas>
+  <script>
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
+    let px = 260, py = 170, score = 0;
+    const orb = { x: 140, y: 120 };
+    c.addEventListener('pointermove', e => {
+      const r = c.getBoundingClientRect();
+      px = (e.clientX - r.left) * (c.width / r.width);
+      py = (e.clientY - r.top) * (c.height / r.height);
+    });
+    function loop() {
+      ctx.fillStyle = 'rgba(2,6,23,0.28)';
+      ctx.fillRect(0, 0, c.width, c.height);
+      if (Math.hypot(px - orb.x, py - orb.y) < 26) {
+        score += 10;
+        document.getElementById('sc').textContent = String(score);
+        orb.x = 30 + Math.random() * (c.width - 60);
+        orb.y = 30 + Math.random() * (c.height - 60);
+      }
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = '#f59e0b';
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = '#22d3ee';
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(px, py, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>

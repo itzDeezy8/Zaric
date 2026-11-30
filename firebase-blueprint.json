@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Authenticated operator or collaborator profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "displayName": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["operator", "collaborator", "guest"], "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Conversation": {
+      "title": "Conversation Session",
+      "description": "Dialogue session between operator and Ra",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 256 },
+        "taskMode": { "type": "string", "maxLength": 32 },
+        "provider": { "type": "string", "maxLength": 32 },
+        "modelId": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "taskMode", "ownerId"]
+    },
+    "Memory": {
+      "title": "Memory Item",
+      "description": "Approved or suggested record in Ra's memory vault",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 64 },
+        "content": { "type": "string", "maxLength": 4096 },
+        "source": { "type": "string", "maxLength": 512 },
+        "sourceType": { "type": "string", "maxLength": 64 },
+        "approved": { "type": "boolean" },
+        "importance": { "type": "number" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "content", "source", "ownerId"]
+    },
+    "PhoneSync": {
+      "title": "Phone Self-Update Sync State",
+      "description": "Cross-device phone-to-app live settings and self-update payload owned by the signed-in user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "revision": { "type": "number" },
+        "themeColor": { "type": "string", "maxLength": 16 },
+        "voiceName": { "type": "string", "maxLength": 32 },
+        "voiceStyle": { "type": "string", "maxLength": 256 },
+        "worldTitle": { "type": "string", "maxLength": 128 },
+        "lastSummary": { "type": "string", "maxLength": 512 },
+        "selfUpdatePrompt": { "type": "string", "maxLength": 2048 },
+        "sourceLabel": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "revision", "updatedAt"]
+    },
+    "UserVault": {
+      "title": "Cross-Device Cloud Vault Snapshot",
+      "description": "Automatic cross-device cloud snapshot storing identity, voice profile, brain tuning, memories, conversations, and creative drafts using native Firestore maps and lists",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "version": { "type": "number" },
+        "revision": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "sourceDevice": { "type": "string", "maxLength": 128 },
+        "themeColor": { "type": "string", "maxLength": 16 },
+        "activePersonaId": { "type": "string", "maxLength": 128 },
+        "identity": { "type": "object" },
+        "voiceProfile": { "type": "object" },
+        "brainConfig": { "type": "object" },
+        "memories": { "type": "array" },
+        "conversations": { "type": "array" },
+        "creativeProfiles": { "type": "object" },
+        "creativeDrafts": { "type": "array" },
+        "subPersonas": { "type": "array" },
+        "fatherLink": { "type": "object" },
+        "bookSeries": { "type": "object" }
+      },
+      "required": ["id", "ownerId", "version", "revision", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/conversations/{convId}": {
+      "schema": "Conversation",
+      "description": "Conversation threads"
+    },
+    "/memories/{memoryId}": {
+      "schema": "Memory",
+      "description": "Persistent memory vault records"
+    },
+    "/phoneSync/{userId}": {
+      "schema": "PhoneSync",
+      "description": "Owner phone-to-app live sync and self-update channel"
+    },
+    "/userVault/{userId}": {
+      "schema": "UserVault",
+      "description": "Owner automatic cross-device cloud vault snapshot (Phone <-> Chromebook)"
+    }
+  }
+}

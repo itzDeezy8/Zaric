@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --ra-accent: #f59e0b;
+    --ra-accent-light: #fbbf24;
+    --ra-accent-dark: #b45309;
+    --solar-gold: #d4af37;
+    --solar-amber: #f59e0b;
+    --solar-bg: #09090d;
+    --solar-card: #111118;
+    --solar-border: #232331;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #08080c;
+    color: #e4e4e7;
+  }
+
+  .font-solar {
+    font-family: 'Cinzel', serif;
+    letter-spacing: 0.05em;
+  }
+
+  .font-mono-code {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  #root {
+    height: var(--app-height, 100dvh);
+    min-height: 200px;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  button, a {
+    touch-action: manipulation;
+  }
+
+  input, textarea, select, [contenteditable] {
+    touch-action: manipulation;
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default;
+  }
+
+  .overflow-y-auto, .overflow-y-scroll, .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Custom crisp dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #09090d;
+}
+::-webkit-scrollbar-thumb {
+  background: #27273a;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--solar-gold, #d4af37);
+}

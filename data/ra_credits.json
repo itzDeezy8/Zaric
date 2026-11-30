@@ -1,0 +1,307 @@
+{
+  "version": 1,
+  "settings": {
+    "billingEnabled": false,
+    "starterCreditsMember": 25,
+    "starterCreditsGuest": 10,
+    "actionCosts": {
+      "chat": 1,
+      "council": 3,
+      "image": 4,
+      "music": 5,
+      "video": 10,
+      "studio_build": 4,
+      "research_verify": 2
+    },
+    "packs": [
+      {
+        "id": "pack_starter",
+        "name": "Starter Boost",
+        "description": "100 AI Credits for chat, research, images & voice",
+        "credits": 100,
+        "priceCents": 499
+      },
+      {
+        "id": "pack_builder",
+        "name": "Creator Builder",
+        "description": "500 AI Credits for 3D scenes, music, video & multi-mind council",
+        "credits": 500,
+        "priceCents": 1999,
+        "popular": true
+      },
+      {
+        "id": "pack_pro",
+        "name": "Solar Pro Pack",
+        "description": "2,000 AI Credits for heavy daily creative & studio usage",
+        "credits": 2000,
+        "priceCents": 5999
+      }
+    ],
+    "paymentMethods": {
+      "cashAppTag": "",
+      "venmoHandle": "",
+      "paypalLink": "",
+      "zelleContact": "",
+      "instructions": "Send payment via Cash App, Venmo, PayPal, or Zelle, then submit your confirmation handle or redeem a code from the Owner."
+    }
+  },
+  "accounts": {
+    "guest:g_7be180a87de50b773eda": {
+      "accountId": "guest:g_7be180a87de50b773eda",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-27T12:46:53.900Z",
+      "updatedAt": "2026-11-27T12:46:53.900Z"
+    },
+    "guest:g_5a0ceb8b5ab5b20e4717": {
+      "accountId": "guest:g_5a0ceb8b5ab5b20e4717",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-27T12:50:24.284Z",
+      "updatedAt": "2026-11-27T12:50:24.284Z"
+    },
+    "guest:g_a0cb5708877ba72b97b8": {
+      "accountId": "guest:g_a0cb5708877ba72b97b8",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-28T14:42:40.012Z",
+      "updatedAt": "2026-11-28T14:42:40.012Z"
+    },
+    "guest:g_79a911953d000877b828": {
+      "accountId": "guest:g_79a911953d000877b828",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-28T17:22:01.542Z",
+      "updatedAt": "2026-11-28T17:22:01.542Z"
+    },
+    "guest:g_8bb0c1b3a926e40d8791": {
+      "accountId": "guest:g_8bb0c1b3a926e40d8791",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-28T17:27:30.034Z",
+      "updatedAt": "2026-11-28T17:27:30.034Z"
+    },
+    "guest:g_81f42e089d6aa18fdf05": {
+      "accountId": "guest:g_81f42e089d6aa18fdf05",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-28T17:27:30.073Z",
+      "updatedAt": "2026-11-28T17:27:30.073Z"
+    },
+    "guest:g_b2460e3e524c00d7c598": {
+      "accountId": "guest:g_b2460e3e524c00d7c598",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-28T17:27:33.145Z",
+      "updatedAt": "2026-11-28T17:27:33.145Z"
+    },
+    "guest:g_99d8a1413b3d0fe0e46e": {
+      "accountId": "guest:g_99d8a1413b3d0fe0e46e",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-28T17:36:15.256Z",
+      "updatedAt": "2026-11-28T17:36:15.256Z"
+    },
+    "guest:g_e10fc2f73deae0cb736e": {
+      "accountId": "guest:g_e10fc2f73deae0cb736e",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-29T09:41:51.779Z",
+      "updatedAt": "2026-11-29T09:41:51.779Z"
+    },
+    "fb:J0yK2sluqAXoR1ecBytoITwsBV93": {
+      "accountId": "fb:J0yK2sluqAXoR1ecBytoITwsBV93",
+      "kind": "member",
+      "email": "dieseldeezy8@gmail.com",
+      "name": "Diesel Deezy",
+      "balance": 25,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-29T09:41:56.615Z",
+      "updatedAt": "2026-11-29T09:41:56.615Z"
+    },
+    "guest:g_1735a586f05a6a728296": {
+      "accountId": "guest:g_1735a586f05a6a728296",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-29T09:56:05.044Z",
+      "updatedAt": "2026-11-29T09:56:05.044Z"
+    },
+    "guest:g_8dac1fabf88e6aae1d71": {
+      "accountId": "guest:g_8dac1fabf88e6aae1d71",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-29T09:56:30.296Z",
+      "updatedAt": "2026-11-29T09:56:30.296Z"
+    },
+    "guest:g_0b82845ddecdb1cfdd0d": {
+      "accountId": "guest:g_0b82845ddecdb1cfdd0d",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-29T09:56:45.751Z",
+      "updatedAt": "2026-11-29T09:56:45.751Z"
+    }
+  },
+  "pendingEmailGrants": {},
+  "redeemCodes": [],
+  "topUpRequests": [],
+  "fulfilledSessionIds": [],
+  "totalRevenueCents": 0,
+  "transactions": [
+    {
+      "id": "tx_1795946205751_e52dc9",
+      "createdAt": "2026-11-29T09:56:45.751Z",
+      "accountId": "guest:g_0b82845ddecdb1cfdd0d",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795946190296_4557ac",
+      "createdAt": "2026-11-29T09:56:30.296Z",
+      "accountId": "guest:g_8dac1fabf88e6aae1d71",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795946165044_7cbcec",
+      "createdAt": "2026-11-29T09:56:05.044Z",
+      "accountId": "guest:g_1735a586f05a6a728296",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795945316615_5225b9",
+      "createdAt": "2026-11-29T09:41:56.615Z",
+      "accountId": "fb:J0yK2sluqAXoR1ecBytoITwsBV93",
+      "email": "dieseldeezy8@gmail.com",
+      "type": "starter_grant",
+      "creditsDelta": 25,
+      "balanceAfter": 25,
+      "description": "Welcome member starter credits"
+    },
+    {
+      "id": "tx_1795945311779_e0bea5",
+      "createdAt": "2026-11-29T09:41:51.779Z",
+      "accountId": "guest:g_e10fc2f73deae0cb736e",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795887375256_e6ce97",
+      "createdAt": "2026-11-28T17:36:15.256Z",
+      "accountId": "guest:g_99d8a1413b3d0fe0e46e",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795886853145_c263bb",
+      "createdAt": "2026-11-28T17:27:33.145Z",
+      "accountId": "guest:g_b2460e3e524c00d7c598",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795886850073_f4f3f4",
+      "createdAt": "2026-11-28T17:27:30.073Z",
+      "accountId": "guest:g_81f42e089d6aa18fdf05",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795886850034_8bc7ad",
+      "createdAt": "2026-11-28T17:27:30.034Z",
+      "accountId": "guest:g_8bb0c1b3a926e40d8791",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795886521542_74141a",
+      "createdAt": "2026-11-28T17:22:01.542Z",
+      "accountId": "guest:g_79a911953d000877b828",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795876960012_9dfc92",
+      "createdAt": "2026-11-28T14:42:40.013Z",
+      "accountId": "guest:g_a0cb5708877ba72b97b8",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795783824284_f7ad04",
+      "createdAt": "2026-11-27T12:50:24.284Z",
+      "accountId": "guest:g_5a0ceb8b5ab5b20e4717",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1795783613900_f88d22",
+      "createdAt": "2026-11-27T12:46:53.900Z",
+      "accountId": "guest:g_7be180a87de50b773eda",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    }
+  ]
+}

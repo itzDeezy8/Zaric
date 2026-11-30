@@ -1,0 +1,18 @@
+{
+  "name": "Ra.AI.Editor",
+  "rootNamespace": "Ra.AI.Editor",
+  "references": [
+    "Ra.AI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

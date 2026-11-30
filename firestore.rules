@@ -1,0 +1,178 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'email']) &&
+               data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+               data.uid is string && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+               data.email is string && data.email.size() <= 256;
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming()) &&
+                    incoming().uid == existing().uid &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email']);
+    }
+
+    // Conversations Collection
+    match /conversations/{convId} {
+      function isValidConversation(data) {
+        return data.keys().hasAll(['id', 'title', 'taskMode', 'ownerId']) &&
+               data.keys().hasOnly(['id', 'title', 'taskMode', 'provider', 'modelId', 'ownerId', 'createdAt', 'updatedAt']) &&
+               data.id is string && data.id.size() <= 128 &&
+               data.title is string && data.title.size() <= 256 &&
+               data.taskMode is string && data.taskMode.size() <= 32 &&
+               data.ownerId is string && data.ownerId == request.auth.uid;
+      }
+
+      allow get: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(convId) && isValidConversation(incoming());
+      allow update: if isSignedIn() && isValidId(convId) && existing().ownerId == request.auth.uid &&
+                    isValidConversation(incoming()) &&
+                    incoming().ownerId == existing().ownerId &&
+                    incoming().id == existing().id &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['title', 'taskMode', 'provider', 'modelId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(convId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Memories Collection
+    match /memories/{memoryId} {
+      function isValidMemory(data) {
+        return data.keys().hasAll(['id', 'category', 'content', 'source', 'ownerId']) &&
+               data.keys().hasOnly(['id', 'category', 'content', 'source', 'sourceType', 'approved', 'importance', 'ownerId', 'tags', 'createdAt']) &&
+               data.id is string && data.id.size() <= 128 &&
+               data.category is string && data.category.size() <= 64 &&
+               data.content is string && data.content.size() <= 4096 &&
+               data.source is string && data.source.size() <= 512 &&
+               data.ownerId is string && data.ownerId == request.auth.uid;
+      }
+
+      allow get: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(memoryId) && isValidMemory(incoming());
+      allow update: if isSignedIn() && isValidId(memoryId) && existing().ownerId == request.auth.uid &&
+                    isValidMemory(incoming()) &&
+                    incoming().ownerId == existing().ownerId &&
+                    incoming().id == existing().id &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['category', 'content', 'source', 'sourceType', 'approved', 'importance', 'tags']);
+      allow delete: if isSignedIn() && isValidId(memoryId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Phone Self-Update Sync Channel (owner-isolated per UID)
+    match /phoneSync/{userId} {
+      function isValidPhoneSync(data) {
+        return data.keys().hasAll(['id', 'ownerId', 'revision', 'updatedAt']) &&
+               data.keys().hasOnly(['id', 'ownerId', 'revision', 'themeColor', 'voiceName', 'voiceStyle', 'worldTitle', 'lastSummary', 'selfUpdatePrompt', 'sourceLabel', 'updatedAt']) &&
+               data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+               data.ownerId is string && data.ownerId == request.auth.uid &&
+               data.revision is number && data.revision >= 1 &&
+               data.updatedAt is string && data.updatedAt.size() <= 64 &&
+               (!('themeColor' in data) || (data.themeColor is string && data.themeColor.size() <= 16)) &&
+               (!('voiceName' in data) || (data.voiceName is string && data.voiceName.size() <= 32)) &&
+               (!('voiceStyle' in data) || (data.voiceStyle is string && data.voiceStyle.size() <= 256)) &&
+               (!('worldTitle' in data) || (data.worldTitle is string && data.worldTitle.size() <= 128)) &&
+               (!('lastSummary' in data) || (data.lastSummary is string && data.lastSummary.size() <= 512)) &&
+               (!('selfUpdatePrompt' in data) || (data.selfUpdatePrompt is string && data.selfUpdatePrompt.size() <= 2048)) &&
+               (!('sourceLabel' in data) || (data.sourceLabel is string && data.sourceLabel.size() <= 64));
+      }
+
+      allow get: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId &&
+                    isValidPhoneSync(incoming()) &&
+                    incoming().id == userId &&
+                    incoming().ownerId == userId;
+      allow update: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId &&
+                    isValidPhoneSync(incoming()) &&
+                    incoming().ownerId == existing().ownerId &&
+                    incoming().id == existing().id &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['revision', 'themeColor', 'voiceName', 'voiceStyle', 'worldTitle', 'lastSummary', 'selfUpdatePrompt', 'sourceLabel', 'updatedAt']);
+      allow delete: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId && existing().ownerId == request.auth.uid;
+    }
+
+    // Automatic Cross-Device Cloud Vault Snapshot (owner-isolated per UID, native maps & lists only)
+    match /userVault/{userId} {
+      function isValidUserVault(data) {
+        return data.keys().hasAll(['id', 'ownerId', 'version', 'revision', 'updatedAt']) &&
+               data.keys().hasOnly([
+                 'id', 'ownerId', 'version', 'revision', 'updatedAt',
+                 'sourceDevice', 'themeColor', 'activePersonaId', 'identity', 'voiceProfile',
+                 'brainConfig', 'memories', 'conversations', 'creativeProfiles', 'creativeDrafts',
+                 'subPersonas', 'fatherLink', 'bookSeries'
+               ]) &&
+               data.id is string && data.id.size() > 0 && data.id.size() <= 128 && data.id == request.auth.uid &&
+               data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+               data.version is number && data.version >= 1 && data.version <= 100 &&
+               data.revision is number && data.revision >= 1 &&
+               data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+               (!('sourceDevice' in data) || (data.sourceDevice is string && data.sourceDevice.size() <= 128)) &&
+               (!('themeColor' in data) || (data.themeColor is string && data.themeColor.size() <= 16)) &&
+               (!('activePersonaId' in data) || (data.activePersonaId is string && data.activePersonaId.size() <= 128)) &&
+               (!('identity' in data) || (data.identity is map && data.identity.keys().size() <= 24)) &&
+               (!('voiceProfile' in data) || (data.voiceProfile is map && data.voiceProfile.keys().size() <= 12)) &&
+               (!('brainConfig' in data) || (data.brainConfig is map && data.brainConfig.keys().size() <= 20)) &&
+               (!('creativeProfiles' in data) || (data.creativeProfiles is map && data.creativeProfiles.keys().size() <= 12)) &&
+               (!('memories' in data) || (data.memories is list && data.memories.size() <= 120 && (data.memories.size() == 0 || data.memories[0] is map))) &&
+               (!('conversations' in data) || (data.conversations is list && data.conversations.size() <= 25 && (data.conversations.size() == 0 || data.conversations[0] is map))) &&
+               (!('creativeDrafts' in data) || (data.creativeDrafts is list && data.creativeDrafts.size() <= 30 && (data.creativeDrafts.size() == 0 || data.creativeDrafts[0] is map))) &&
+               (!('subPersonas' in data) || (data.subPersonas is list && data.subPersonas.size() <= 40 && (data.subPersonas.size() == 0 || data.subPersonas[0] is map))) &&
+               (!('fatherLink' in data) || (data.fatherLink is map && data.fatherLink.keys().size() <= 12)) &&
+               (!('bookSeries' in data) || (data.bookSeries is map && data.bookSeries.keys().size() <= 16));
+      }
+
+      allow get: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId &&
+                    isValidUserVault(incoming()) &&
+                    incoming().id == userId &&
+                    incoming().ownerId == userId;
+      allow update: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId &&
+                    isValidUserVault(incoming()) &&
+                    incoming().ownerId == existing().ownerId &&
+                    incoming().id == existing().id &&
+                    incoming().diff(existing()).affectedKeys().hasOnly([
+                      'version', 'revision', 'updatedAt', 'sourceDevice', 'themeColor', 'activePersonaId',
+                      'identity', 'voiceProfile', 'brainConfig', 'memories',
+                      'conversations', 'creativeProfiles', 'creativeDrafts',
+                      'subPersonas', 'fatherLink', 'bookSeries'
+                    ]);
+      allow delete: if isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId && existing().ownerId == request.auth.uid;
+    }
+  }
+}

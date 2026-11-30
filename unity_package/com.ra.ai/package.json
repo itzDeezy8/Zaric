@@ -1,0 +1,19 @@
+{
+  "name": "com.ra.ai",
+  "version": "1.0.0",
+  "displayName": "Ra AI Companion & App Engine",
+  "description": "Unity SDK to turn Ra into an autonomous cross-platform application for Android, iOS, Windows, macOS, and WebGL with Gemini multimodal intelligence.",
+  "unity": "2021.3",
+  "author": {
+    "name": "Ra AI Systems",
+    "url": "https://ais-dev-tkmml6fszhpsaiyzmuoxsk-534197770249.us-west1.run.app"
+  },
+  "keywords": [
+    "ai",
+    "gemini",
+    "chatbot",
+    "voice",
+    "assistant",
+    "ra"
+  ]
+}
