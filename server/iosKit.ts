@@ -135,15 +135,15 @@ export function buildAppleMobileConfigProfile(
       : `/${opts.launchPath}`
     : '/';
   const launchUrl = escapeXml(`${cleanUrl}${pathPart}`);
-  const label = escapeXml(opts?.label || 'Ra AI');
-  const displayName = escapeXml(opts?.displayName || 'Ra AI iPhone Assistant');
-  const org = escapeXml(opts?.organization || 'Ra Persistent AI');
+  const label = escapeXml(opts?.label || 'Zaric');
+  const displayName = escapeXml(opts?.displayName || 'Zaric AI iPhone Companion');
+  const org = escapeXml(opts?.organization || 'Zaric AI');
   const desc = escapeXml(
     opts?.profileDescription ||
-      'Adds Ra AI Assistant to your iPhone Home Screen for direct chat, voice, and account access.'
+      `Installs Zaric separately alongside Ra (${cleanUrl}) with low-power network continuity, standalone server URL support, and direct Siri/Voice access.`
   );
-  const suffix = (opts?.identifierSuffix || 'assistant').replace(/[^a-zA-Z0-9.-]/g, '');
-  const seed = (opts?.uuidSeed || 'A4F2B108').replace(/[^A-F0-9]/gi, '').slice(0, 8).padEnd(8, '0').toUpperCase();
+  const suffix = (opts?.identifierSuffix || 'companion').replace(/[^a-zA-Z0-9.-]/g, '');
+  const seed = (opts?.uuidSeed || '5A71C001').replace(/[^A-F0-9]/gi, '').slice(0, 8).padEnd(8, '0').toUpperCase();
   const iconXml = iconBase64
     ? `\n\t\t\t<key>Icon</key>\n\t\t\t<data>\n\t\t\t${iconBase64}\n\t\t\t</data>`
     : '';
@@ -168,11 +168,11 @@ export function buildAppleMobileConfigProfile(
 \t\t\t<key>PayloadDisplayName</key>
 \t\t\t<string>${label}</string>
 \t\t\t<key>PayloadIdentifier</key>
-\t\t\t<string>com.ra.${suffix}.webclip</string>
+\t\t\t<string>com.zaric.${suffix}.webclip</string>
 \t\t\t<key>PayloadType</key>
 \t\t\t<string>com.apple.webClip.managed</string>
 \t\t\t<key>PayloadUUID</key>
-\t\t\t<string>${seed}-7E3A-4C91-9A22-0B8F52E10001</string>
+\t\t\t<string>${seed}-9B4C-4F12-A833-1C9E64F20001</string>
 \t\t\t<key>PayloadVersion</key>
 \t\t\t<integer>1</integer>
 \t\t\t<key>Precomposed</key>
@@ -186,7 +186,7 @@ export function buildAppleMobileConfigProfile(
 \t<key>PayloadDisplayName</key>
 \t<string>${displayName}</string>
 \t<key>PayloadIdentifier</key>
-\t<string>com.ra.${suffix}.profile</string>
+\t<string>com.zaric.${suffix}.profile</string>
 \t<key>PayloadOrganization</key>
 \t<string>${org}</string>
 \t<key>PayloadRemovalDisallowed</key>
@@ -194,7 +194,7 @@ export function buildAppleMobileConfigProfile(
 \t<key>PayloadType</key>
 \t<string>Configuration</string>
 \t<key>PayloadUUID</key>
-\t<string>${seed}-7E3A-4C91-9A22-0B8F52E10002</string>
+\t<string>${seed}-9B4C-4F12-A833-1C9E64F20002</string>
 \t<key>PayloadVersion</key>
 \t<integer>1</integer>
 </dict>
@@ -202,21 +202,40 @@ export function buildAppleMobileConfigProfile(
 `;
 }
 
-export function buildEncryptedDnsMobileConfig(provider: 'cloudflare' | 'quad9' = 'cloudflare'): string {
+export function buildEncryptedDnsMobileConfig(
+  provider: 'cloudflare' | 'quad9' | 'mullvad' = 'cloudflare'
+): string {
   const isQuad9 = provider === 'quad9';
+  const isMullvad = provider === 'mullvad';
   const serverUrl = isQuad9
     ? 'https://dns.quad9.net/dns-query'
+    : isMullvad
+    ? 'https://adblock.dns.mullvad.net/dns-query'
     : 'https://cloudflare-dns.com/dns-query';
   const serverAddresses = isQuad9
     ? ['9.9.9.9', '149.112.112.112', '2620:fe::fe', '2620:fe::9']
+    : isMullvad
+    ? ['194.242.2.4', '2a07:e340::4']
     : ['1.1.1.1', '1.0.0.1', '2606:4700:4700::1111', '2606:4700:4700::1001'];
-  const providerLabel = isQuad9 ? 'Quad9 (9.9.9.9)' : 'Cloudflare (1.1.1.1)';
-  const payloadId = isQuad9 ? 'com.ra.privacy.dns.quad9' : 'com.ra.privacy.dns.cloudflare';
+  const providerLabel = isQuad9
+    ? 'Quad9 (9.9.9.9)'
+    : isMullvad
+    ? 'Mullvad Ad-Block (194.242.2.4)'
+    : 'Cloudflare (1.1.1.1)';
+  const payloadId = isQuad9
+    ? 'com.ra.privacy.dns.quad9'
+    : isMullvad
+    ? 'com.ra.privacy.dns.mullvad'
+    : 'com.ra.privacy.dns.cloudflare';
   const innerUuid = isQuad9
     ? 'C9D1A108-7E3A-4C91-9A22-0B8F52E20001'
+    : isMullvad
+    ? 'C9D1A108-7E3A-4C91-9A22-0B8F52E30001'
     : 'C9D1A108-7E3A-4C91-9A22-0B8F52E10001';
   const outerUuid = isQuad9
     ? 'C9D1A108-7E3A-4C91-9A22-0B8F52E20002'
+    : isMullvad
+    ? 'C9D1A108-7E3A-4C91-9A22-0B8F52E30002'
     : 'C9D1A108-7E3A-4C91-9A22-0B8F52E10002';
 
   const addrXml = serverAddresses.map(ip => `\t\t\t\t\t<string>${ip}</string>`).join('\n');
@@ -275,7 +294,12 @@ ${addrXml}
 }
 
 export function buildWireGuardRoamingTemplate(dnsServer: string = '1.1.1.1'): string {
-  const cleanDns = dnsServer === '9.9.9.9' ? '9.9.9.9, 149.112.112.112' : '1.1.1.1, 1.0.0.1';
+  const cleanDns =
+    dnsServer === '9.9.9.9'
+      ? '9.9.9.9, 149.112.112.112'
+      : dnsServer === '194.242.2.4'
+      ? '194.242.2.4'
+      : '1.1.1.1, 1.0.0.1';
   return `# Ra Roaming WireGuard Configuration Template
 # Designed for continuous IP roaming between Wi-Fi and 4G/5G Cellular without dropping the tunnel.
 # Import into the official WireGuard app (iOS, Android, macOS, Windows, Linux) and fill in your VPN endpoint & keys.
@@ -666,22 +690,24 @@ struct RaHomeWidget: Widget {
 
     'RaNetworkMonitor.swift': `import Foundation
 import Network
+import BackgroundTasks
 
-/// Native iOS connection continuity monitor for Ra.
-/// Uses Apple's Network.framework NWPathMonitor + URLSession handover settings
-/// so Ra automatically waits for cellular/Wi-Fi transitions and resumes requests immediately.
+/// Native iOS low-power background connection continuity monitor for Zaric (com.zaric.companion).
+/// Uses Apple's Network.framework NWPathMonitor + URLSession handover settings + BGAppRefreshTask
+/// so Zaric stays connected steadily across Wi-Fi <-> Cellular transitions without heavy battery drain.
 @MainActor
 final class RaNetworkMonitor: ObservableObject {
     static let shared = RaNetworkMonitor()
+    static let keepaliveTaskId = "com.zaric.companion.keepalive"
 
     @Published private(set) var isConnected: Bool = true
     @Published private(set) var activeInterface: String = "Checking..."
     @Published private(set) var isExpensiveCellular: Bool = false
 
     private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "com.ra.network.monitor", qos: .utility)
+    private let queue = DispatchQueue(label: "com.zaric.network.monitor", qos: .utility)
 
-    /// Resilient URLSession configured for Wi-Fi <-> Cellular handoffs
+    /// Resilient low-power URLSession configured for Wi-Fi <-> Cellular handoffs
     lazy var resilientSession: URLSession = {
         let cfg = URLSessionConfiguration.default
         cfg.waitsForConnectivity = true
@@ -714,7 +740,31 @@ final class RaNetworkMonitor: ObservableObject {
         monitor.start(queue: queue)
     }
 
-    func verifyRaReachability() async -> Bool {
+    func registerLowPowerBackgroundKeepalive() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.keepaliveTaskId, using: nil) { task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            self.scheduleNextLowPowerKeepalive()
+            let opTask = Task {
+                let ok = await self.verifyZaricReachability()
+                refreshTask.setTaskCompleted(success: ok)
+            }
+            refreshTask.expirationHandler = {
+                opTask.cancel()
+            }
+        }
+        scheduleNextLowPowerKeepalive()
+    }
+
+    func scheduleNextLowPowerKeepalive() {
+        let req = BGAppRefreshTaskRequest(identifier: Self.keepaliveTaskId)
+        req.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(req)
+    }
+
+    func verifyZaricReachability() async -> Bool {
         guard let url = URL(string: "${cleanUrl}/api/health") else { return false }
         var req = URLRequest(url: url)
         req.timeoutInterval = 5
@@ -728,33 +778,40 @@ final class RaNetworkMonitor: ObservableObject {
 }
 `,
 
-    'README_XCODE_IOS.md': `# Ra iOS Widget, Native Siri & Dual-SIM Continuity Kit
+    'Info-BackgroundModes.plist': `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>CFBundleIdentifier</key>
+\t<string>com.zaric.companion</string>
+\t<key>UIBackgroundModes</key>
+\t<array>
+\t\t<string>fetch</string>
+\t\t<string>processing</string>
+\t\t<string>remote-notification</string>
+\t</array>
+\t<key>BGTaskSchedulerPermittedIdentifiers</key>
+\t<array>
+\t\t<string>com.zaric.companion.keepalive</string>
+\t</array>
+</dict>
+</plist>
+`,
+
+    'README_XCODE_IOS.md': `# Zaric iOS Companion, Widget, Native Siri & Low-Power Background Continuity Kit
 
 Server Endpoint: ${cleanUrl}
+Bundle Identifier: com.zaric.companion (separate from Ra so both apps install side-by-side)
 
 ## Option 1 — Instant iPhone Setup (Zero Mac Needed)
-1. **Home Screen App**: Open ${cleanUrl} in Safari on iPhone -> Share -> **Add to Home Screen**.
-2. **Home Screen Widget**: Install **Scriptable** from the App Store, download \`RaSolarWidget.js\` from Ra's **iPhone & Siri** tab, import into Scriptable, and add a Scriptable widget on your Home Screen or Lock Screen.
-3. **"Hey Siri, Ask Ra"**: Create an Apple Shortcut named **Ask Ra**:
-   - Action 1: **Dictate Text**
-   - Action 2: **Get Contents of URL** -> \`POST ${cleanUrl}/api/siri/ask\` (JSON body: \`{"query": Dictated Text}\`)
-   - Action 3: **Get Dictionary Value** for key \`speechText\`
-   - Action 4: **Speak Text**
-   Now say **"Hey Siri, Ask Ra"** (or map the Shortcut to your iPhone Action Button / Back Tap).
+1. **Home Screen App**: Open ${cleanUrl} in Safari on iPhone -> Share -> **Add to Home Screen** (or install \`Zaric-iPhone-App.mobileconfig\` with unique ID \`com.zaric.companion.profile\`, which sits side-by-side next to Ra without overriding Ra).
+2. **Low-Power Connection Continuity**: Zaric pauses heavy polling when locked/backgrounded and uses instant \`visibilitychange\` / \`pageshow\` / \`online\` SSE resume + iOS \`apple-splash.jpg\` launch art to keep network handoffs fast without draining your battery.
+3. **"Hey Siri, Ask Zaric"**: Create an Apple Shortcut named **Ask Zaric** -> Dictate Text -> POST \`${cleanUrl}/api/siri/ask\` -> Get \`speechText\` -> Speak Text.
 
-## Dual-SIM Fast Failover & Radio Refresh Shortcuts
-No App Store or web app can force iOS modem firmware to scan ahead of other phones, but iOS **Shortcuts** CAN trigger instant SIM & radio switching:
-1. **Ra Flip Data SIM** (bind to Action Button or Back Tap):
-   - Action 1: **Set Cellular Data** -> Ask Each Time or toggle between your AT&T SIM and Backup SIM
-   - Action 2: **Get Contents of URL** -> \`GET ${cleanUrl}/api/health\` (verifies live link)
-2. **Ra 3s Tower Re-Lock**:
-   - Action 1: **Turn Airplane Mode On** -> **Wait 3 Seconds** -> **Turn Airplane Mode Off** -> **Get Contents of URL** \`${cleanUrl}/api/health\`
-
-## Option 2 — Native Xcode App + WidgetKit + Siri + NWPathMonitor (iOS 16+)
-1. Open Xcode -> **File > New > Project > iOS App** (SwiftUI).
-2. Add **File > New > Target > Widget Extension** (check Include Live Activity if desired).
-3. Copy \`RaSiriClient.swift\`, \`AskRaAppIntent.swift\`, \`RaNetworkMonitor.swift\`, and \`RaWidgetExtension.swift\` into your targets (ensure \`RaSiriClient.swift\` and \`AskRaAppIntent.swift\` belong to both App & Widget/Intent targets).
-4. Build to your iPhone: Siri automatically learns **"Ask Ra"** and **"Hey Ra"**, \`RaNetworkMonitor\` uses \`waitsForConnectivity\` + \`.handover\`, and the **Ra AI Companion** widget appears in the iOS Widget Gallery.
+## Option 2 — Native Xcode App + Background Continuity (iOS 16+)
+1. Open Xcode -> **File > New > Project > iOS App** (SwiftUI), Bundle Identifier: \`com.zaric.companion\`.
+2. Merge \`Info-BackgroundModes.plist\` keys (\`UIBackgroundModes: fetch, processing, remote-notification\` and \`BGTaskSchedulerPermittedIdentifiers: com.zaric.companion.keepalive\`).
+3. Call \`RaNetworkMonitor.shared.registerLowPowerBackgroundKeepalive()\` at launch so iOS runs lightweight \`BGAppRefreshTask\` network keepalives cleanly without draining battery.
 `,
   };
 }

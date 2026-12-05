@@ -18,6 +18,11 @@ export interface CanonicalAdapterRequest {
     mimeType: string;
     name?: string;
   };
+  documentAttachment?: {
+    dataUrl: string;
+    mimeType: string;
+    name: string;
+  };
 }
 
 export interface CanonicalAdapterResponse {

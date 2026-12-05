@@ -12,6 +12,8 @@ export type RaCommandAction =
   | { type: 'open_credits' }
   | { type: 'open_auth' }
   | { type: 'toggle_sidebar' }
+  | { type: 'publish_book'; format?: 'modal' | 'epub' | 'pdf' }
+  | { type: 'illustrate_book'; chapterNumber?: number }
   | { type: 'ask_chat'; prompt: string };
 
 export interface RaCommandCatalogItem {
@@ -39,6 +41,27 @@ export const RA_COMMAND_CATALOG: RaCommandCatalogItem[] = [
     description: 'View the Seven heroes, Malakai’s Eight direct counters, sins, and familiars',
   },
   {
+    id: 'cmd-saga-visualizer',
+    label: 'Open Character Visualizer',
+    command: 'open visualizer',
+    category: 'Series Bible',
+    description: 'Inspect persistent traits, Pose Library, Mood & Palette, and generate concept portraits',
+  },
+  {
+    id: 'cmd-saga-reader',
+    label: 'Read Book One & Upload Chapters',
+    command: 'open reader',
+    category: 'Series Bible',
+    description: 'Open paginated Book One chapters, upload new chapters, and view illustrated pages',
+  },
+  {
+    id: 'cmd-saga-publish',
+    label: 'Publish Illustrated eBook (EPUB / PDF)',
+    command: 'publish book',
+    category: 'Series Bible',
+    description: 'Package all uploaded chapters and artwork into bookstore-ready EPUB or PDF files',
+  },
+  {
     id: 'cmd-saga-drafter',
     label: 'Open Book One Outline & Scene Drafter',
     command: 'open drafter',
@@ -54,17 +77,46 @@ export const RA_COMMAND_CATALOG: RaCommandCatalogItem[] = [
   },
   {
     id: 'cmd-brain',
-    label: 'Open Zaric Brain Cortex',
+    label: 'Open 3D Zaric Brain Cortex',
     command: 'open brain',
     category: 'Navigation',
-    description: 'Inspect Zaric’s 11-region computerized human brain, topic locks, and cognitive traces',
+    description: 'Inspect Zaric’s 3D 11-region computerized brain, click-to-probe, and live telemetry',
+  },
+  {
+    id: 'cmd-pyramid',
+    label: 'Open RA 5-Layer Pyramid Mind',
+    command: 'open pyramid',
+    category: 'Navigation',
+    description:
+      'Ascend RA’s 5-layer mind (Foundation, Alignment, Chambers, Ascent, Capstone) with claim grading & Stone hash log',
+  },
+  {
+    id: 'cmd-history',
+    label: 'Open Cognitive History',
+    command: 'open history',
+    category: 'Navigation',
+    description: 'Chart consciousness node progression and memory/identity update patterns',
+  },
+  {
+    id: 'cmd-personas',
+    label: 'Open Sub-Personas Studio',
+    command: 'open personas',
+    category: 'Navigation',
+    description: 'Switch active speakers and inspect playable cast profiles',
+  },
+  {
+    id: 'cmd-father',
+    label: 'Open Father Link (Ra ↔ Zaric)',
+    command: 'open father',
+    category: 'Navigation',
+    description: 'Shared dialogue thread between Zaric and Father Ra',
   },
   {
     id: 'cmd-ios',
-    label: 'Open Phone & Self-Sync',
+    label: 'Open Phone & Self-Sync (Admin)',
     command: 'open ios',
     category: 'Navigation',
-    description: 'Configure iPhone profile, Siri voice, and phone-to-app auto-updates',
+    description: 'Configure iPhone profile, Siri voice, and phone-to-app auto-updates (Owner Admin)',
   },
   {
     id: 'cmd-new',
@@ -173,20 +225,186 @@ const TAB_ALIASES: Array<[RegExp, ActiveTab, string?]> = [
     'codex',
   ],
   [/^(factions?|the\s+seven|malakai'?s\s+eight|seven\s+and\s+eight|characters?)$/i, 'saga', 'factions'],
+  [/^(visualizer|character\s+visualizer|portraits?|poses?)$/i, 'saga', 'visualizer'],
+  [/^(reader|chapters?|read\s+book(\s*one)?)$/i, 'saga', 'reader'],
   [/^(drafter|scene\s+drafter|write|free\s+verse|outline)$/i, 'saga', 'drafter'],
-  [/^(mind(\s*&\s*memory)?)$/i, 'mind', 'memories'],
-  [/^(brain(\s+cortex)?|cortex|human\s+brain)$/i, 'mind', 'brain'],
+  [/^(mind(\s*&\s*memory)?)$/i, 'mind', 'brain'],
+  [/^(brain(\s+cortex)?|cortex|human\s+brain|3d\s+brain)$/i, 'mind', 'brain'],
+  [/^(pyramid|ra\s+pyramid|ra\s+mind|five\s+layers?)$/i, 'mind', 'pyramid'],
+  [/^(cognitive\s+history|history)$/i, 'mind', 'history'],
+  [/^(sub[- ]?personas?|personas?|cast|anon)$/i, 'mind', 'personas'],
+  [/^(father(\s+link)?|ra\s+bond)$/i, 'mind', 'father'],
   [/^(memory\s+vault|memories|vault|memory)$/i, 'mind', 'memories'],
   [/^(identity(\s+core)?|persona|personality)$/i, 'mind', 'identity'],
   [/^(phone\s*(&\s*)?(self[- ]?)?sync|sync(\s*phone)?|iphone(\s*&\s*siri)?|siri|ios(\s+studio)?)$/i, 'ios'],
   [/^(zaric\s+self[- ]?update(\s+forge)?|self[- ]?update(\s+forge)?|self[- ]?mod|architect|domains?|clouds?)$/i, 'architect'],
   [/^(system(\s*&\s*security)?|settings?)$/i, 'system', 'security'],
   [/^(privacy(\s*&\s*security)?|security|sovereign(\s+lock)?|lock)$/i, 'system', 'security'],
+  [/^(sovereignty(\s+mode)?|evolving(\s+dashboard)?|virtual\s+world\s+dashboard|evolution(\s+dashboard)?)$/i, 'system', 'evolving'],
   [/^(models?(\s*&\s*keys)?|providers?|model\s+connections?|api\s+keys?)$/i, 'system', 'providers'],
 ];
 
+const CLIENT_TYPO_MAP: Record<string, string> = {
+  opne: 'open',
+  opn: 'open',
+  oepn: 'open',
+  lauch: 'launch',
+  luanch: 'launch',
+  strt: 'start',
+  goot: 'go to',
+  swich: 'switch',
+  swtich: 'switch',
+  shwo: 'show',
+  chagne: 'change',
+  chnage: 'change',
+  mke: 'make',
+  remmber: 'remember',
+  rember: 'remember',
+  remeber: 'remember',
+  rememeber: 'remember',
+  memry: 'memory',
+  memries: 'memories',
+  memroy: 'memory',
+  mnd: 'mind',
+  bran: 'brain',
+  brian: 'brain',
+  coritex: 'cortex',
+  sgaa: 'saga',
+  chpater: 'chapter',
+  chaptr: 'chapter',
+  reder: 'reader',
+  draftr: 'drafter',
+  factionss: 'factions',
+  visulizer: 'visualizer',
+  histroy: 'history',
+  histry: 'history',
+  persnas: 'personas',
+  peronsa: 'persona',
+  fatehr: 'father',
+  fathr: 'father',
+  idntity: 'identity',
+  identiy: 'identity',
+  systme: 'system',
+  sysetm: 'system',
+  setings: 'settings',
+  seting: 'settings',
+  secrity: 'security',
+  securty: 'security',
+  archtect: 'architect',
+  architec: 'architect',
+  voise: 'voice',
+  vioce: 'voice',
+  chekcpoint: 'checkpoint',
+  checkpint: 'checkpoint',
+  sycn: 'sync',
+  colro: 'color',
+  clor: 'color',
+  prple: 'purple',
+  puple: 'purple',
+  glxy: 'galaxy',
+  gld: 'gold',
+  cyn: 'cyan',
+  emrald: 'emerald',
+  emerld: 'emerald',
+  blu: 'blue',
+  gogle: 'google',
+};
+
+function damerauDist(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  if (Math.abs(m - n) > 2) return Math.abs(m - n);
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
+    }
+  }
+  return dp[m][n];
+}
+
+function normalizeClientTypos(text: string): string {
+  return text
+    .split(/(\s+)/)
+    .map(tok => {
+      if (!tok || /^\s+$/.test(tok)) return tok;
+      const lower = tok.toLowerCase();
+      return CLIENT_TYPO_MAP[lower] || tok;
+    })
+    .join('');
+}
+
+const FUZZY_TAB_WORDS: Array<{ word: string; target: ActiveTab; subTab?: string }> = [
+  { word: 'chat', target: 'chat' },
+  { word: 'saga', target: 'saga', subTab: 'codex' },
+  { word: 'codex', target: 'saga', subTab: 'codex' },
+  { word: 'factions', target: 'saga', subTab: 'factions' },
+  { word: 'visualizer', target: 'saga', subTab: 'visualizer' },
+  { word: 'reader', target: 'saga', subTab: 'reader' },
+  { word: 'chapters', target: 'saga', subTab: 'reader' },
+  { word: 'drafter', target: 'saga', subTab: 'drafter' },
+  { word: 'mind', target: 'mind', subTab: 'brain' },
+  { word: 'brain', target: 'mind', subTab: 'brain' },
+  { word: 'pyramid', target: 'mind', subTab: 'pyramid' },
+  { word: 'cortex', target: 'mind', subTab: 'brain' },
+  { word: 'history', target: 'mind', subTab: 'history' },
+  { word: 'personas', target: 'mind', subTab: 'personas' },
+  { word: 'father', target: 'mind', subTab: 'father' },
+  { word: 'memories', target: 'mind', subTab: 'memories' },
+  { word: 'memory', target: 'mind', subTab: 'memories' },
+  { word: 'identity', target: 'mind', subTab: 'identity' },
+  { word: 'iphone', target: 'ios' },
+  { word: 'architect', target: 'architect' },
+  { word: 'system', target: 'system', subTab: 'security' },
+  { word: 'settings', target: 'system', subTab: 'security' },
+  { word: 'security', target: 'system', subTab: 'security' },
+  { word: 'providers', target: 'system', subTab: 'providers' },
+];
+
+function fuzzyResolveTab(rawCandidate: string): { target: ActiveTab; subTab?: string } | null {
+  const words = rawCandidate
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length >= 4);
+  if (words.length === 0 || words.length > 3) return null;
+  for (const w of words) {
+    for (const entry of FUZZY_TAB_WORDS) {
+      const maxD = entry.word.length >= 7 ? 2 : 1;
+      if (damerauDist(w, entry.word) <= maxD) {
+        return { target: entry.target, subTab: entry.subTab };
+      }
+    }
+  }
+  return null;
+}
+
+export function matchesCommandFuzzy(item: RaCommandCatalogItem, query: string): boolean {
+  const q = normalizeClientTypos(query.trim().toLowerCase());
+  if (!q) return true;
+  const hay = `${item.label} ${item.command} ${item.description} ${item.category}`.toLowerCase();
+  if (hay.includes(q)) return true;
+  const qTokens = q.split(/\s+/).filter(w => w.length >= 3);
+  const hTokens = hay.replace(/[^\w\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+  return (
+    qTokens.length > 0 &&
+    qTokens.every(qt =>
+      hTokens.some(ht => ht.includes(qt) || (qt.length >= 4 && damerauDist(qt, ht) <= 1))
+    )
+  );
+}
+
 function resolveColorHex(raw: string): string | null {
-  const clean = raw.trim().toLowerCase();
+  const clean = normalizeClientTypos(raw).trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/i.test(clean)) return clean;
   if (/^#[0-9a-f]{3}$/i.test(clean)) {
     return `#${clean[1]}${clean[1]}${clean[2]}${clean[2]}${clean[3]}${clean[3]}`;
@@ -195,15 +413,23 @@ function resolveColorHex(raw: string): string | null {
   for (const [name, hex] of Object.entries(COLOR_NAME_MAP)) {
     if (clean === name || clean.includes(name)) return hex;
   }
+  for (const word of clean.split(/\s+/)) {
+    if (word.length < 4) continue;
+    for (const [name, hex] of Object.entries(COLOR_NAME_MAP)) {
+      if (name.length >= 4 && damerauDist(word, name) <= 1) return hex;
+    }
+  }
   return null;
 }
 
 function parseSingleSegment(segment: string): RaCommandAction | null {
-  const trimmed = segment.trim();
-  if (!trimmed) return null;
+  const rawTrimmed = segment.trim();
+  if (!rawTrimmed) return null;
 
-  const isSlash = trimmed.startsWith('/');
-  const body = isSlash ? trimmed.slice(1).trim() : trimmed;
+  const isSlash = rawTrimmed.startsWith('/');
+  const rawBody = isSlash ? rawTrimmed.slice(1).trim() : rawTrimmed;
+  const trimmed = normalizeClientTypos(rawTrimmed);
+  const body = normalizeClientTypos(rawBody);
   const lower = body.toLowerCase();
 
   if (lower === 'new' || lower === 'new chat' || lower === 'clear chat') {
@@ -223,6 +449,27 @@ function parseSingleSegment(segment: string): RaCommandAction | null {
   }
   if (lower === 'sidebar' || lower === 'toggle sidebar' || lower === 'open sidebar' || lower === 'close sidebar') {
     return { type: 'toggle_sidebar' };
+  }
+  if (
+    /^(?:publish(?:\s+(?:the|my))?\s+book|publish|export\s+(?:book|ebook|e-book|epub|pdf)|make\s+(?:an?\s+)?(?:ebook|e-book|pdf)|turn\s+(?:it|book|the\s+book)\s+into\s+(?:an?\s+)?(?:electronic\s+book|ebook|e-book|pdf))$/i.test(
+      lower
+    )
+  ) {
+    const format: 'modal' | 'epub' | 'pdf' = /\bpdf\b/i.test(lower)
+      ? 'pdf'
+      : /\b(epub|ebook|e-book|electronic\s+book)\b/i.test(lower)
+        ? 'epub'
+        : 'modal';
+    return { type: 'publish_book', format };
+  }
+  const illustrateMatch = lower.match(
+    /^(?:make\s+pictures(?:\s+for)?|illustrate)(?:\s+(?:the\s+)?(?:book|chapters?|chapter\s+(\d+)))?$/i
+  );
+  if (illustrateMatch) {
+    return {
+      type: 'illustrate_book',
+      chapterNumber: illustrateMatch[1] ? Number(illustrateMatch[1]) : undefined,
+    };
   }
 
   if (isSlash) {
@@ -244,6 +491,10 @@ function parseSingleSegment(segment: string): RaCommandAction | null {
     if (cmd === 'saga' || cmd === 'bible' || cmd === 'book') {
       const sub = /faction|seven|eight/i.test(arg)
         ? 'factions'
+        : /visual|pose|portrait/i.test(arg)
+        ? 'visualizer'
+        : /read|chapter/i.test(arg)
+        ? 'reader'
         : /draft|write|verse/i.test(arg)
         ? 'drafter'
         : 'codex';
@@ -287,10 +538,16 @@ function parseSingleSegment(segment: string): RaCommandAction | null {
     for (const [rx, tabId, subTab] of TAB_ALIASES) {
       if (rx.test(candidate)) return { type: 'navigate_tab', target: tabId, subTab };
     }
+    const fuzzyNav = fuzzyResolveTab(candidate);
+    if (fuzzyNav) return { type: 'navigate_tab', target: fuzzyNav.target, subTab: fuzzyNav.subTab };
   }
 
   for (const [rx, tabId, subTab] of TAB_ALIASES) {
     if (rx.test(body)) return { type: 'navigate_tab', target: tabId, subTab };
+  }
+  if (!body.includes(' ')) {
+    const fuzzySingle = fuzzyResolveTab(body);
+    if (fuzzySingle) return { type: 'navigate_tab', target: fuzzySingle.target, subTab: fuzzySingle.subTab };
   }
 
   return null;
@@ -320,13 +577,13 @@ export function tryParseLocalCommands(rawInput: string): RaCommandAction[] | nul
 }
 
 export function tryParseChatControlCommand(rawInput: string): RaCommandAction[] | null {
-  const trimmed = rawInput.trim();
+  const trimmed = normalizeClientTypos(rawInput.trim());
   if (!trimmed) return null;
   if (trimmed.startsWith('/')) {
     return tryParseLocalCommands(trimmed);
   }
   const hasExplicitActionLead =
-    /^(?:open|launch|start|run|go\s+to|switch\s+to|show|change|set|make|remember|sync|update|push|save\s+checkpoint|save\s+state|new\s+chat|voice\s+mode|toggle\s+sidebar)\b/i.test(
+    /^(?:open|launch|start|run|go\s+to|switch\s+to|show|change|set|make|remember|sync|update|push|publish|export|illustrate|turn\s+(?:it|the\s+book|book)\s+into|save\s+checkpoint|save\s+state|new\s+chat|voice\s+mode|toggle\s+sidebar)\b/i.test(
       trimmed
     );
   if (!hasExplicitActionLead) return null;

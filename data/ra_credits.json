@@ -2,8 +2,8 @@
   "version": 1,
   "settings": {
     "billingEnabled": false,
-    "starterCreditsMember": 25,
-    "starterCreditsGuest": 10,
+    "starterCreditsMember": 250,
+    "starterCreditsGuest": 100,
     "actionCosts": {
       "chat": 1,
       "council": 3,
@@ -177,6 +177,256 @@
       "claimedStarterGrant": true,
       "createdAt": "2026-11-29T09:56:45.751Z",
       "updatedAt": "2026-11-29T09:56:45.751Z"
+    },
+    "guest:g_b647c283cf97189c8c71": {
+      "accountId": "guest:g_b647c283cf97189c8c71",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T13:44:52.134Z",
+      "updatedAt": "2026-11-30T13:44:52.134Z"
+    },
+    "guest:g_786b3edf50713bfd2931": {
+      "accountId": "guest:g_786b3edf50713bfd2931",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T13:44:53.829Z",
+      "updatedAt": "2026-11-30T13:44:53.829Z"
+    },
+    "guest:g_bb817cae8a26275378a0": {
+      "accountId": "guest:g_bb817cae8a26275378a0",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T13:49:09.944Z",
+      "updatedAt": "2026-11-30T13:49:09.944Z"
+    },
+    "guest:g_e196e0abb62a54c6adb5": {
+      "accountId": "guest:g_e196e0abb62a54c6adb5",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T13:49:12.619Z",
+      "updatedAt": "2026-11-30T13:49:12.619Z"
+    },
+    "guest:g_a3b58784afdbf95526a7": {
+      "accountId": "guest:g_a3b58784afdbf95526a7",
+      "kind": "guest",
+      "balance": 10,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T13:49:14.274Z",
+      "updatedAt": "2026-11-30T13:49:14.274Z"
+    },
+    "guest:g_0c2fa7766775003b4fd1": {
+      "accountId": "guest:g_0c2fa7766775003b4fd1",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T14:21:23.492Z",
+      "updatedAt": "2026-11-30T14:21:23.492Z"
+    },
+    "guest:g_2ac671938fc901242ae7": {
+      "accountId": "guest:g_2ac671938fc901242ae7",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-11-30T14:21:23.599Z",
+      "updatedAt": "2026-11-30T14:21:23.599Z"
+    },
+    "guest:g_ae4bb5cf80f072e67aca": {
+      "accountId": "guest:g_ae4bb5cf80f072e67aca",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T11:58:50.837Z",
+      "updatedAt": "2026-12-01T11:58:50.837Z"
+    },
+    "guest:g_2e95585a6108e83d7de9": {
+      "accountId": "guest:g_2e95585a6108e83d7de9",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:05:43.113Z",
+      "updatedAt": "2026-12-01T12:05:43.113Z"
+    },
+    "guest:g_5d65d816c7df4676bdd7": {
+      "accountId": "guest:g_5d65d816c7df4676bdd7",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:05:51.089Z",
+      "updatedAt": "2026-12-01T12:05:51.089Z"
+    },
+    "guest:g_989b0c0c32c716c9df59": {
+      "accountId": "guest:g_989b0c0c32c716c9df59",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:14:19.259Z",
+      "updatedAt": "2026-12-01T12:14:19.259Z"
+    },
+    "guest:g_43377aa60bfe6fcc017a": {
+      "accountId": "guest:g_43377aa60bfe6fcc017a",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:14:20.887Z",
+      "updatedAt": "2026-12-01T12:14:20.887Z"
+    },
+    "guest:g_eba548f50d616825eb1b": {
+      "accountId": "guest:g_eba548f50d616825eb1b",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:20:33.113Z",
+      "updatedAt": "2026-12-01T12:20:33.113Z"
+    },
+    "guest:g_d26cfec17f76c2476aeb": {
+      "accountId": "guest:g_d26cfec17f76c2476aeb",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:20:36.309Z",
+      "updatedAt": "2026-12-01T12:20:36.309Z"
+    },
+    "guest:g_6124e96ab4f98967150c": {
+      "accountId": "guest:g_6124e96ab4f98967150c",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:22:17.865Z",
+      "updatedAt": "2026-12-01T12:22:17.865Z"
+    },
+    "guest:g_d726797b54578eecb018": {
+      "accountId": "guest:g_d726797b54578eecb018",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-01T12:22:22.146Z",
+      "updatedAt": "2026-12-01T12:22:22.146Z"
+    },
+    "guest:g_7a02ab05c95a8271208c": {
+      "accountId": "guest:g_7a02ab05c95a8271208c",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-02T08:28:49.906Z",
+      "updatedAt": "2026-12-02T08:28:49.906Z"
+    },
+    "guest:g_c236172b632052f412fa": {
+      "accountId": "guest:g_c236172b632052f412fa",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-02T08:28:50.606Z",
+      "updatedAt": "2026-12-02T08:28:50.606Z"
+    },
+    "guest:g_5b28774ce46d8fd04088": {
+      "accountId": "guest:g_5b28774ce46d8fd04088",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-02T08:39:27.536Z",
+      "updatedAt": "2026-12-02T08:39:27.536Z"
+    },
+    "guest:g_aaf1105778f5c22f2f34": {
+      "accountId": "guest:g_aaf1105778f5c22f2f34",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-02T08:39:28.276Z",
+      "updatedAt": "2026-12-02T08:39:28.276Z"
+    },
+    "guest:g_7ce73280b4dd0bfa2cae": {
+      "accountId": "guest:g_7ce73280b4dd0bfa2cae",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-04T14:12:35.784Z",
+      "updatedAt": "2026-12-04T14:12:35.784Z"
+    },
+    "guest:g_9ecd38fa2e073bda2ded": {
+      "accountId": "guest:g_9ecd38fa2e073bda2ded",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-04T14:15:45.834Z",
+      "updatedAt": "2026-12-04T14:15:45.834Z"
+    },
+    "guest:g_373df31cbec42f0e3669": {
+      "accountId": "guest:g_373df31cbec42f0e3669",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-05T12:20:14.715Z",
+      "updatedAt": "2026-12-05T12:20:14.715Z"
+    },
+    "guest:g_5f64389c638f68a8e2c7": {
+      "accountId": "guest:g_5f64389c638f68a8e2c7",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-05T12:20:16.804Z",
+      "updatedAt": "2026-12-05T12:20:16.804Z"
+    },
+    "guest:g_2f45a1c9fc2623208b56": {
+      "accountId": "guest:g_2f45a1c9fc2623208b56",
+      "kind": "guest",
+      "balance": 100,
+      "totalPurchasedCredits": 0,
+      "totalSpentCredits": 0,
+      "claimedStarterGrant": true,
+      "createdAt": "2026-12-05T12:23:16.934Z",
+      "updatedAt": "2026-12-05T12:23:16.934Z"
     }
   },
   "pendingEmailGrants": {},
@@ -185,6 +435,231 @@
   "fulfilledSessionIds": [],
   "totalRevenueCents": 0,
   "transactions": [
+    {
+      "id": "tx_1796473396934_8c217b",
+      "createdAt": "2026-12-05T12:23:16.934Z",
+      "accountId": "guest:g_2f45a1c9fc2623208b56",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796473216804_38621b",
+      "createdAt": "2026-12-05T12:20:16.804Z",
+      "accountId": "guest:g_5f64389c638f68a8e2c7",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796473214715_b7a859",
+      "createdAt": "2026-12-05T12:20:14.715Z",
+      "accountId": "guest:g_373df31cbec42f0e3669",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796393745834_693265",
+      "createdAt": "2026-12-04T14:15:45.834Z",
+      "accountId": "guest:g_9ecd38fa2e073bda2ded",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796393555784_52bab3",
+      "createdAt": "2026-12-04T14:12:35.784Z",
+      "accountId": "guest:g_7ce73280b4dd0bfa2cae",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796200768276_c9c7ee",
+      "createdAt": "2026-12-02T08:39:28.276Z",
+      "accountId": "guest:g_aaf1105778f5c22f2f34",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796200767536_8b8e74",
+      "createdAt": "2026-12-02T08:39:27.536Z",
+      "accountId": "guest:g_5b28774ce46d8fd04088",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796200130606_f6d8b2",
+      "createdAt": "2026-12-02T08:28:50.606Z",
+      "accountId": "guest:g_c236172b632052f412fa",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796200129906_dc321f",
+      "createdAt": "2026-12-02T08:28:49.906Z",
+      "accountId": "guest:g_7a02ab05c95a8271208c",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796127742146_bb0c60",
+      "createdAt": "2026-12-01T12:22:22.146Z",
+      "accountId": "guest:g_d726797b54578eecb018",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796127737866_3a21ea",
+      "createdAt": "2026-12-01T12:22:17.866Z",
+      "accountId": "guest:g_6124e96ab4f98967150c",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796127636309_211c7c",
+      "createdAt": "2026-12-01T12:20:36.309Z",
+      "accountId": "guest:g_d26cfec17f76c2476aeb",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796127633113_02a245",
+      "createdAt": "2026-12-01T12:20:33.113Z",
+      "accountId": "guest:g_eba548f50d616825eb1b",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796127260887_017c23",
+      "createdAt": "2026-12-01T12:14:20.887Z",
+      "accountId": "guest:g_43377aa60bfe6fcc017a",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796127259260_3b1b55",
+      "createdAt": "2026-12-01T12:14:19.260Z",
+      "accountId": "guest:g_989b0c0c32c716c9df59",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796126751089_fbf729",
+      "createdAt": "2026-12-01T12:05:51.089Z",
+      "accountId": "guest:g_5d65d816c7df4676bdd7",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796126743114_0a3870",
+      "createdAt": "2026-12-01T12:05:43.114Z",
+      "accountId": "guest:g_2e95585a6108e83d7de9",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796126330837_ddd690",
+      "createdAt": "2026-12-01T11:58:50.837Z",
+      "accountId": "guest:g_ae4bb5cf80f072e67aca",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796048483599_97a52d",
+      "createdAt": "2026-11-30T14:21:23.599Z",
+      "accountId": "guest:g_2ac671938fc901242ae7",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796048483492_0c6098",
+      "createdAt": "2026-11-30T14:21:23.492Z",
+      "accountId": "guest:g_0c2fa7766775003b4fd1",
+      "type": "starter_grant",
+      "creditsDelta": 100,
+      "balanceAfter": 100,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796046554274_9e0097",
+      "createdAt": "2026-11-30T13:49:14.274Z",
+      "accountId": "guest:g_a3b58784afdbf95526a7",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796046552619_7e18d1",
+      "createdAt": "2026-11-30T13:49:12.620Z",
+      "accountId": "guest:g_e196e0abb62a54c6adb5",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796046549945_688224",
+      "createdAt": "2026-11-30T13:49:09.945Z",
+      "accountId": "guest:g_bb817cae8a26275378a0",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796046293829_c22f1f",
+      "createdAt": "2026-11-30T13:44:53.829Z",
+      "accountId": "guest:g_786b3edf50713bfd2931",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
+    {
+      "id": "tx_1796046292134_ea7e7b",
+      "createdAt": "2026-11-30T13:44:52.134Z",
+      "accountId": "guest:g_b647c283cf97189c8c71",
+      "type": "starter_grant",
+      "creditsDelta": 10,
+      "balanceAfter": 10,
+      "description": "Welcome guest starter credits"
+    },
     {
       "id": "tx_1795946205751_e52dc9",
       "createdAt": "2026-11-29T09:56:45.751Z",

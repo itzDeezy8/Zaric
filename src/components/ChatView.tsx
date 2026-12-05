@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   ArrowUp,
   AudioLines,
-  Zap,
   BookOpen,
   Sparkles,
   Shield,
@@ -25,6 +24,8 @@ import {
   Plus,
   ExternalLink,
   Image as ImageIcon,
+  FileText,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
@@ -32,10 +33,14 @@ import {
   GroundingSource,
   ProviderType,
   ProposedFileChange,
+  SubPersonaProfile,
+  TaskMode,
 } from '../types.js';
 import { api } from '../api.js';
 import { tryParseChatControlCommand } from '../lib/raCommands.js';
 import { VoiceModal } from './VoiceModal.js';
+import { CharacterPortrait } from './CharacterPortrait.js';
+import { DocsAnalyzerModal, resolveClientDocMime } from './DocsAnalyzerModal.js';
 
 interface ChatViewProps {
   currentSession: ConversationSession | null;
@@ -121,28 +126,76 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [pendingChanges, setPendingChanges] = useState<ProposedFileChange[]>([]);
   const [applyingChangeId, setApplyingChangeId] = useState<string | null>(null);
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
+  const [personas, setPersonas] = useState<SubPersonaProfile[]>([]);
+  const [activePersonaId, setActivePersonaId] = useState<string>('zaric');
+  const [isPersonaMenuOpen, setIsPersonaMenuOpen] = useState(false);
   const [attachedImage, setAttachedImage] = useState<{
     dataUrl: string;
     mimeType: string;
     name: string;
   } | null>(null);
+  const [attachedDocument, setAttachedDocument] = useState<{
+    dataUrl: string;
+    mimeType: string;
+    name: string;
+    size: number;
+  } | null>(null);
+  const [isDocsModalOpen, setIsDocsModalOpen] = useState(false);
+  const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
+  const [taskMode, setTaskMode] = useState<TaskMode>('general');
+  const [selectedRoleLabel, setSelectedRoleLabel] = useState<string>('Companion');
+  const [customRoleInstruction, setCustomRoleInstruction] = useState<string>('');
 
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+
+  const activePersona =
+    personas.find(p => p.id === activePersonaId) ||
+    personas.find(p => p.id === 'zaric') ||
+    personas[0] ||
+    null;
+
+  const scrollMessagesToBottom = (smooth: boolean = false) => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    if (smooth) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
+  };
+
+  const loadPersonas = async () => {
+    try {
+      const res = await api.getPersonas();
+      if (Array.isArray(res.personas)) setPersonas(res.personas);
+      if (res.activePersonaId) setActivePersonaId(res.activePersonaId);
+    } catch {
+      // ignore initial persona load error
+    }
+  };
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollMessagesToBottom(true);
   }, [currentSession?.messages?.length, isLoading, pendingUserMsg]);
 
   useEffect(() => {
     if (streamingState?.isStreaming) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      scrollMessagesToBottom(false);
     }
   }, [streamingState?.displayedText]);
 
   useEffect(() => {
     fetchPendingChanges();
+    void loadPersonas();
+    const handlePersonaChanged = () => {
+      void loadPersonas();
+    };
+    window.addEventListener('zaric-persona-changed', handlePersonaChanged);
+    return () => window.removeEventListener('zaric-persona-changed', handlePersonaChanged);
   }, []);
 
   useEffect(() => {
@@ -236,6 +289,18 @@ export const ChatView: React.FC<ChatViewProps> = ({
     setModelId(chosenModel);
   };
 
+  const handleSelectPersona = async (personaId: string) => {
+    setActivePersonaId(personaId);
+    setIsPersonaMenuOpen(false);
+    try {
+      const res = await api.activatePersona(personaId);
+      if (res.activePersonaId) setActivePersonaId(res.activePersonaId);
+      if (Array.isArray(res.personas)) setPersonas(res.personas);
+    } catch {
+      // keep optimistic activePersonaId
+    }
+  };
+
   const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -261,20 +326,74 @@ export const ChatView: React.FC<ChatViewProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const handleDocumentPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const resolvedMime = resolveClientDocMime(file);
+    if (!resolvedMime) {
+      setError('Supported document formats: PDF (.pdf), Word (.docx), Excel (.xlsx), or PowerPoint (.pptx).');
+      return;
+    }
+    if (file.size > 45 * 1024 * 1024) {
+      setError('Document must be under 45 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setError(null);
+      setAttachedDocument({
+        dataUrl: String(reader.result || ''),
+        mimeType: resolvedMime,
+        name: file.name,
+        size: file.size,
+      });
+      setProvider('gemini');
+      setModelId('gemini-4-hydrogen');
+    };
+    reader.onerror = () => setError('Could not read selected document.');
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyRolePreset = (preset: {
+    label: string;
+    mode: TaskMode;
+    model: string;
+    instruction: string;
+  }) => {
+    setSelectedRoleLabel(preset.label);
+    setTaskMode(preset.mode);
+    setCustomRoleInstruction(preset.instruction);
+    setProvider('gemini');
+    setModelId(preset.model);
+    setIsRoleMenuOpen(false);
+  };
+
   const handleSend = async (overrideText?: string) => {
     const textToSend = overrideText ?? input;
     const currentImage = overrideText ? null : attachedImage;
-    if ((!textToSend.trim() && !currentImage) || isLoading || streamingState?.isStreaming) return;
+    const currentDocument = overrideText ? null : attachedDocument;
+    if (
+      (!textToSend.trim() && !currentImage && !currentDocument) ||
+      isLoading ||
+      streamingState?.isStreaming
+    ) {
+      return;
+    }
 
     const userText =
-      textToSend.trim() || 'Analyze this image and tell me everything important you see.';
+      textToSend.trim() ||
+      (currentDocument
+        ? `Analyze "${currentDocument.name}", summarize its key points, and extract structured takeaways.`
+        : 'Analyze this image and tell me everything important you see.');
     if (!overrideText) {
       setInput('');
       setAttachedImage(null);
+      setAttachedDocument(null);
     }
     setError(null);
 
-    if (!currentImage && onExecuteCommand && tryParseChatControlCommand(userText)) {
+    if (!currentImage && !currentDocument && onExecuteCommand && tryParseChatControlCommand(userText)) {
       try {
         const cmdRes = await onExecuteCommand(userText);
         if (cmdRes?.ok) {
@@ -285,23 +404,35 @@ export const ChatView: React.FC<ChatViewProps> = ({
       }
     }
 
-    setPendingUserMsg(
-      currentImage ? `${userText}\n[Photo attached: ${currentImage.name}]` : userText
-    );
+    const pendingParts = [
+      userText,
+      currentImage ? `[Photo attached: ${currentImage.name}]` : '',
+      currentDocument ? `[Document attached: ${currentDocument.name}]` : '',
+    ].filter(Boolean);
+    setPendingUserMsg(pendingParts.join('\n'));
     setIsLoading(true);
 
     try {
       const res = await api.sendMessage({
         message: userText,
         conversationId: currentSession?.id,
-        provider,
-        modelId,
-        taskMode: 'general',
+        personaId: activePersonaId,
+        provider: currentDocument ? 'gemini' : provider,
+        modelId: currentDocument ? 'gemini-4-hydrogen' : modelId,
+        taskMode,
         grounding: {
           search: searchGrounding,
           maps: mapsGrounding,
         },
         imageAttachment: currentImage || undefined,
+        documentAttachment: currentDocument
+          ? {
+              dataUrl: currentDocument.dataUrl,
+              mimeType: currentDocument.mimeType,
+              name: currentDocument.name,
+            }
+          : undefined,
+        customSystemInstruction: customRoleInstruction.trim() || undefined,
       });
 
       setIsLoading(false);
@@ -339,13 +470,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
       const res = await api.sendMessage({
         message: voiceText,
         conversationId: currentSession?.id,
+        personaId: activePersonaId,
         provider,
         modelId,
-        taskMode: 'general',
+        taskMode,
         grounding: {
           search: searchGrounding,
           maps: mapsGrounding,
         },
+        customSystemInstruction: customRoleInstruction.trim() || undefined,
       });
       const convRes = await api.getConversation(res.conversationId);
       onSessionUpdated(convRes.conversation);
@@ -606,147 +739,297 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col w-full max-w-3xl mx-auto px-3 sm:px-4 py-1 sm:py-2 relative overflow-hidden">
-      {/* Minimal ChatGPT-Style Top Selector Bar */}
-      <div className="flex items-center justify-between pb-2 pt-1 text-xs shrink-0">
-        <div className="relative">
-          <button
-            onClick={() => setIsModelMenuOpen(prev => !prev)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-[#151520] text-zinc-200 font-semibold transition cursor-pointer text-sm"
-          >
-            <span>
-              {provider === 'anthropic'
-                ? 'Zaric · Claude'
-                : modelId === 'gemini-3.1-flash-lite'
-                ? 'Zaric 4 Fast'
-                : modelId === 'gemini-4-hydrogen' || modelId === 'gemini-3.8-flash'
-                ? 'Zaric 4 Hydrogen'
-                : modelId === 'gemini-4-argon'
-                ? 'Zaric 4 Pro'
-                : 'Zaric Storm Core'}
-            </span>
-            <span className="text-[11px] font-normal text-zinc-500 hidden sm:inline">
-              · {modelId === 'zaric-storm-core-v2' || modelId === 'ra-solar-core-v2' ? 'Autonomous' : modelId}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 text-zinc-400 transition-transform ${
-                isModelMenuOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
+      {/* Minimal Top Selector Bar: Model + Inline Persona Switcher */}
+      <div className="flex items-center justify-between gap-2 pb-2 pt-1 text-xs shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="relative">
+            <button
+              onClick={() => {
+                setIsPersonaMenuOpen(false);
+                setIsModelMenuOpen(prev => !prev);
+              }}
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-[#151520] text-zinc-200 font-semibold transition cursor-pointer text-xs sm:text-sm"
+            >
+              <span className="truncate">
+                {modelId === 'gemini-3.1-flash-lite'
+                  ? 'Zaric 4 Fast'
+                  : modelId === 'gemini-4-hydrogen' || modelId === 'gemini-3.8-flash'
+                  ? 'Zaric 4 Hydrogen'
+                  : 'Zaric Storm Core'}
+              </span>
+              <span className="text-[11px] font-normal text-zinc-500 hidden sm:inline">
+                · {modelId === 'zaric-storm-core-v2' || modelId === 'ra-solar-core-v2' ? 'Autonomous' : modelId}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-zinc-400 transition-transform shrink-0 ${
+                  isModelMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-          {isModelMenuOpen && (
+            {isModelMenuOpen && (
+              <div
+                className="fixed inset-0 z-30"
+                onClick={() => setIsModelMenuOpen(false)}
+              />
+            )}
+
             <div
-              className="fixed inset-0 z-30"
-              onClick={() => setIsModelMenuOpen(false)}
-            />
-          )}
+              className={`absolute left-0 top-full mt-1.5 w-72 max-w-[calc(100vw-2rem)] bg-[#14141f] border border-[#2a2a3b] rounded-2xl p-2 shadow-2xl z-40 space-y-1 transition-all ${
+                isModelMenuOpen
+                  ? 'opacity-100 visible pointer-events-auto'
+                  : 'opacity-0 invisible pointer-events-none'
+              }`}
+            >
+              <button
+                onClick={() => {
+                  handleModelSelect('gemini', 'gemini-3.1-flash-lite');
+                  setIsModelMenuOpen(false);
+                }}
+                className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
+                  modelId === 'gemini-3.1-flash-lite'
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : 'hover:bg-[#1c1c2a] text-zinc-300'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Zaric 4 Fast (Flash-Lite)</span>
+                  <span className="text-[10px] font-mono text-emerald-400">Default · Instant</span>
+                </div>
+                <span className="text-[11px] text-zinc-400 mt-0.5">
+                  Fast saga co-writing, canon recall, voice &amp; web search
+                </span>
+              </button>
 
-          <div
-            className={`absolute left-0 top-full mt-1.5 w-72 max-w-[calc(100vw-2rem)] bg-[#14141f] border border-[#2a2a3b] rounded-2xl p-2 shadow-2xl z-40 space-y-1 transition-all ${
-              isModelMenuOpen
-                ? 'opacity-100 visible pointer-events-auto'
-                : 'opacity-0 invisible pointer-events-none'
-            }`}
-          >
+              <button
+                onClick={() => {
+                  handleModelSelect('gemini', 'gemini-4-hydrogen');
+                  setIsModelMenuOpen(false);
+                }}
+                className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
+                  modelId === 'gemini-4-hydrogen' || modelId === 'gemini-3.8-flash'
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : 'hover:bg-[#1c1c2a] text-zinc-300'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Zaric 4 Hydrogen</span>
+                  <span className="text-[10px] font-mono text-amber-400">Balanced</span>
+                </div>
+                <span className="text-[11px] text-zinc-400 mt-0.5">
+                  Deeper multi-step story &amp; technical reasoning
+                </span>
+              </button>
+
+              <button
+                onClick={() => {
+                  handleModelSelect('core', 'zaric-storm-core-v2');
+                  setIsModelMenuOpen(false);
+                }}
+                className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
+                  modelId === 'zaric-storm-core-v2' || modelId === 'ra-solar-core-v2'
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : 'hover:bg-[#1c1c2a] text-zinc-300'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Zaric Storm Core</span>
+                  <span className="text-[10px] font-mono text-cyan-400">Resident</span>
+                </div>
+                <span className="text-[11px] text-zinc-400 mt-0.5">
+                  Local host canon engine + web search fallback
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Inline Persona ("Anon" / Cast) Switcher */}
+          <div className="relative">
             <button
+              type="button"
               onClick={() => {
-                handleModelSelect('gemini', 'gemini-3.1-flash-lite');
                 setIsModelMenuOpen(false);
+                setIsPersonaMenuOpen(prev => !prev);
               }}
-              className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
-                modelId === 'gemini-3.1-flash-lite'
-                  ? 'bg-amber-500/15 text-amber-300'
-                  : 'hover:bg-[#1c1c2a] text-zinc-300'
+              className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#13131e] hover:bg-[#1a1a28] border border-[#27273b] text-zinc-200 text-xs font-medium transition cursor-pointer max-w-[160px]"
+              title="Switch active character persona"
+            >
+              <CharacterPortrait
+                name={activePersona?.name || 'Zaric'}
+                src={activePersona?.image}
+                accentHex={activePersona?.accentHex || '#a855f7'}
+                size="xs"
+                roundedClass="rounded-full"
+              />
+              <span className="truncate">{activePersona?.name || 'Zaric'}</span>
+              <ChevronDown
+                className={`w-3 h-3 text-zinc-400 transition-transform shrink-0 ${
+                  isPersonaMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isPersonaMenuOpen && (
+              <div
+                className="fixed inset-0 z-30"
+                onClick={() => setIsPersonaMenuOpen(false)}
+              />
+            )}
+
+            <div
+              className={`absolute left-0 top-full mt-1.5 w-72 max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto bg-[#14141f] border border-[#2a2a3b] rounded-2xl p-2 shadow-2xl z-40 space-y-1 transition-all ${
+                isPersonaMenuOpen
+                  ? 'opacity-100 visible pointer-events-auto'
+                  : 'opacity-0 invisible pointer-events-none'
+              }`}
+            >
+              <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                Active Voice / Sub-Persona
+              </div>
+              {personas.length === 0 ? (
+                <div className="px-2 py-2 text-xs text-zinc-400">Zaric (Default)</div>
+              ) : (
+                personas.map(p => {
+                  const selected = p.id === activePersonaId;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => void handleSelectPersona(p.id)}
+                      className={`w-full p-2 rounded-xl text-left text-xs transition cursor-pointer flex items-center gap-2.5 ${
+                        selected
+                          ? 'bg-amber-500/15 text-amber-200 border border-amber-500/35'
+                          : 'hover:bg-[#1c1c2a] text-zinc-300 border border-transparent'
+                      }`}
+                    >
+                      <CharacterPortrait
+                        name={p.name}
+                        src={p.image}
+                        accentHex={p.accentHex}
+                        size="sm"
+                        roundedClass="rounded-lg"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold truncate">{p.name}</div>
+                        <div className="text-[10px] text-zinc-400 truncate">
+                          {p.title} · {p.element}
+                        </div>
+                      </div>
+                      {selected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Chatbot System Role & Tier Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setIsModelMenuOpen(false);
+                setIsPersonaMenuOpen(false);
+                setIsRoleMenuOpen(prev => !prev);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                customRoleInstruction.trim() || taskMode !== 'general'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                  : 'bg-[#13131e] hover:bg-[#1a1a28] border-[#27273b] text-zinc-300'
+              }`}
+              title="Set chatbot system role & reasoning depth"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden md:inline truncate max-w-[110px]">{selectedRoleLabel}</span>
+            </button>
+
+            {isRoleMenuOpen && (
+              <div
+                className="fixed inset-0 z-30"
+                onClick={() => setIsRoleMenuOpen(false)}
+              />
+            )}
+
+            <div
+              className={`absolute left-0 top-full mt-1.5 w-80 max-w-[calc(100vw-2rem)] bg-[#14141f] border border-[#2a2a3b] rounded-2xl p-3 shadow-2xl z-40 space-y-2.5 transition-all ${
+                isRoleMenuOpen
+                  ? 'opacity-100 visible pointer-events-auto'
+                  : 'opacity-0 invisible pointer-events-none'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-semibold">Zaric 4 Fast (Flash-Lite)</span>
-                <span className="text-[10px] font-mono text-emerald-400">Default · Instant</span>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                  Chatbot Role &amp; Free-Tier Routing
+                </span>
+                <span className="text-[10px] font-mono text-emerald-400">Free Tier</span>
               </div>
-              <span className="text-[11px] text-zinc-400 mt-0.5">
-                Fast saga co-writing, canon recall, voice &amp; web search
-              </span>
-            </button>
 
-            <button
-              onClick={() => {
-                handleModelSelect('gemini', 'gemini-4-hydrogen');
-                setIsModelMenuOpen(false);
-              }}
-              className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
-                modelId === 'gemini-4-hydrogen' || modelId === 'gemini-3.8-flash'
-                  ? 'bg-amber-500/15 text-amber-300'
-                  : 'hover:bg-[#1c1c2a] text-zinc-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">Zaric 4 Hydrogen</span>
-                <span className="text-[10px] font-mono text-amber-400">Balanced</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  {
+                    label: 'Companion',
+                    desc: 'Fast · Flash-Lite',
+                    mode: 'general' as TaskMode,
+                    model: 'gemini-3.1-flash-lite',
+                    instruction: '',
+                  },
+                  {
+                    label: 'Doc Analyst',
+                    desc: '4-Hydrogen · Files',
+                    mode: 'research' as TaskMode,
+                    model: 'gemini-4-hydrogen',
+                    instruction:
+                      'Act as a careful Document & Research Analyst. Cite evidence strictly, summarize clearly, and surface structured takeaways.',
+                  },
+                  {
+                    label: 'Deep Reasoner',
+                    desc: '4-Hydrogen · High Think',
+                    mode: 'coding' as TaskMode,
+                    model: 'gemini-4-hydrogen',
+                    instruction:
+                      'Act as a rigorous Deep Reasoning Architect. Break down edge cases, verify logic step-by-step, and give concrete solutions.',
+                  },
+                  {
+                    label: 'Life Strategist',
+                    desc: '4-Hydrogen · Planning',
+                    mode: 'planning' as TaskMode,
+                    model: 'gemini-4-hydrogen',
+                    instruction:
+                      'Act as a thoughtful Personal Growth Strategist. Turn goals into clear, realistic action plans while honoring context.',
+                  },
+                ].map(preset => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => handleApplyRolePreset(preset)}
+                    className={`p-2 rounded-xl text-left border transition cursor-pointer ${
+                      selectedRoleLabel === preset.label
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                        : 'bg-[#101019] border-[#252536] hover:bg-[#1b1b29] text-zinc-300'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{preset.label}</div>
+                    <div className="text-[10px] text-zinc-400">{preset.desc}</div>
+                  </button>
+                ))}
               </div>
-              <span className="text-[11px] text-zinc-400 mt-0.5">
-                Deeper multi-step story &amp; technical reasoning
-              </span>
-            </button>
 
-            <button
-              onClick={() => {
-                handleModelSelect('gemini', 'gemini-4-argon');
-                setIsModelMenuOpen(false);
-              }}
-              className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
-                modelId === 'gemini-4-argon'
-                  ? 'bg-amber-500/15 text-amber-300'
-                  : 'hover:bg-[#1c1c2a] text-zinc-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">Zaric 4 Pro (Gemini 4 Argon)</span>
-                <span className="text-[10px] font-mono text-amber-400">Deep</span>
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono uppercase text-zinc-400 block">
+                  Custom System Instruction (optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={customRoleInstruction}
+                  onChange={e => {
+                    setCustomRoleInstruction(e.target.value);
+                    setSelectedRoleLabel(e.target.value.trim() ? 'Custom Role' : 'Companion');
+                  }}
+                  placeholder="e.g., Act as a concise Socratic editor who checks pacing and continuity..."
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-[#0c0c14] border border-[#28283c] text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/60 resize-none"
+                />
               </div>
-              <span className="text-[11px] text-zinc-400 mt-0.5">
-                Long-form prose, architecture &amp; STEM
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                handleModelSelect('anthropic', 'claude-3-7-sonnet-20250219');
-                setIsModelMenuOpen(false);
-              }}
-              className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
-                provider === 'anthropic'
-                  ? 'bg-purple-500/15 text-purple-300'
-                  : 'hover:bg-[#1c1c2a] text-zinc-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">Zaric · Anthropic Claude</span>
-                <span className="text-[10px] font-mono text-purple-400">API Key</span>
-              </div>
-              <span className="text-[11px] text-zinc-400 mt-0.5">
-                Runs Zaric directly on Claude (requires server ANTHROPIC_API_KEY)
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                handleModelSelect('core', 'zaric-storm-core-v2');
-                setIsModelMenuOpen(false);
-              }}
-              className={`w-full p-2.5 rounded-xl text-left text-xs transition cursor-pointer flex flex-col ${
-                modelId === 'zaric-storm-core-v2' || modelId === 'ra-solar-core-v2'
-                  ? 'bg-amber-500/15 text-amber-300'
-                  : 'hover:bg-[#1c1c2a] text-zinc-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">Zaric Storm Core</span>
-                <span className="text-[10px] font-mono text-cyan-400">Resident</span>
-              </div>
-              <span className="text-[11px] text-zinc-400 mt-0.5">
-                Local host canon engine + web search fallback
-              </span>
-            </button>
+            </div>
           </div>
         </div>
 
@@ -761,6 +1044,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <span className="hidden sm:inline">New chat</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setIsDocsModalOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#161622] hover:bg-[#1f1f2f] border border-[#2a2a3b] text-zinc-200 transition cursor-pointer"
+            title="Analyze PDF, Word, Excel, or PowerPoint files with Gemini"
+          >
+            <FileText className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline text-xs font-medium">Docs</span>
+          </button>
 
           <button
             onClick={() => setIsVoiceOpen(true)}
@@ -823,19 +1116,33 @@ export const ChatView: React.FC<ChatViewProps> = ({
       )}
 
       {/* Scrollable Conversation Stream */}
-      <div className="flex-1 overflow-y-auto overscroll-contain px-1 py-4 space-y-6">
+      <div
+        ref={messagesScrollRef}
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-1 py-4 space-y-6"
+      >
         {hasNoMessages ? (
           /* Clean Empty State */
-          <div className="flex flex-col items-center justify-center h-full text-center max-w-xl mx-auto py-8">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500/20 via-amber-900/20 to-[#111118] border border-amber-500/30 flex items-center justify-center mb-5 shadow-xl">
-              <Zap className="w-6 h-6 text-amber-400" />
-            </div>
+          <div className="flex flex-col items-center justify-center min-h-full text-center max-w-xl mx-auto py-8">
+            <CharacterPortrait
+              name={activePersona?.name || 'Zaric'}
+              src={activePersona?.image}
+              accentHex={activePersona?.accentHex || '#a855f7'}
+              size="xl"
+              roundedClass="rounded-2xl"
+              className="mb-5 shadow-xl border-amber-500/35"
+            />
 
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100 mb-2">
-              Speak with Zaric
+              Speak with {activePersona?.name || 'Zaric'}
             </h1>
             <p className="text-sm text-zinc-400 mb-7">
-              Companion to <em>Where Lightning Learns to Stay</em> — free-verse drafting, canon memory, photo vision, and live web answers.
+              {activePersona && activePersona.id !== 'zaric'
+                ? `${activePersona.title} — ${activePersona.summary}`
+                : (
+                  <>
+                    Companion to <em>Where Lightning Learns to Stay</em> — free-verse drafting, canon memory, photo vision, and live web answers.
+                  </>
+                )}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left">
@@ -885,6 +1192,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </button>
 
               <button
+                onClick={() => setIsDocsModalOpen(true)}
+                className="p-3.5 rounded-2xl bg-[#12121b] hover:bg-[#191926] border border-[#242436] hover:border-emerald-500/40 transition group cursor-pointer"
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <FileText className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-xs font-semibold text-zinc-200">Analyze Docs &amp; Files</span>
+                </div>
+                <span className="text-[11px] text-zinc-400 block">
+                  Upload .pdf, .docx, .xlsx, or .pptx for summary, JSON extraction &amp; Q&amp;A
+                </span>
+              </button>
+
+              <button
                 onClick={() => {
                   setSearchGrounding(true);
                   handleSend('What are the biggest breakthroughs in space & AI news today?');
@@ -929,9 +1249,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
               return (
                 <div key={msg.id} className="flex gap-3 sm:gap-3.5 group justify-start">
-                  <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#161622] border border-amber-500/35 flex items-center justify-center mt-0.5">
-                    <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  </div>
+                  <CharacterPortrait
+                    name={activePersona?.name || 'Zaric'}
+                    src={activePersona?.image}
+                    accentHex={activePersona?.accentHex || '#a855f7'}
+                    size="xs"
+                    roundedClass="rounded-full"
+                    className="w-7 h-7 mt-0.5 border-amber-500/35"
+                  />
 
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="text-sm leading-relaxed text-zinc-100 break-words">
@@ -1077,9 +1402,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
             {/* Clean ChatGPT-style Thinking / Searching Indicator */}
             {isLoading && (
               <div className="flex gap-3 sm:gap-3.5 justify-start animate-in fade-in duration-150">
-                <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#161622] border border-amber-500/35 flex items-center justify-center">
-                  <Zap className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                </div>
+                <CharacterPortrait
+                  name={activePersona?.name || 'Zaric'}
+                  src={activePersona?.image}
+                  accentHex={activePersona?.accentHex || '#a855f7'}
+                  size="xs"
+                  roundedClass="rounded-full"
+                  className="w-7 h-7 border-amber-500/45 animate-pulse"
+                />
                 <div className="flex items-center gap-2 py-1.5 text-xs text-zinc-400">
                   <span
                     className={`w-2 h-2 rounded-full animate-pulse ${
@@ -1100,9 +1430,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
             {/* Streaming Assistant Message */}
             {streamingState && (
               <div className="flex gap-3 sm:gap-3.5 justify-start animate-in fade-in duration-150">
-                <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#161622] border border-amber-500/35 flex items-center justify-center mt-0.5">
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
-                </div>
+                <CharacterPortrait
+                  name={activePersona?.name || 'Zaric'}
+                  src={activePersona?.image}
+                  accentHex={activePersona?.accentHex || '#a855f7'}
+                  size="xs"
+                  roundedClass="rounded-full"
+                  className="w-7 h-7 mt-0.5 border-amber-500/35"
+                />
 
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="text-sm leading-relaxed text-zinc-100 break-words">
@@ -1176,6 +1511,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
           onChange={handleImagePick}
           className="hidden"
         />
+        <input
+          ref={docInputRef}
+          type="file"
+          accept=".pdf,.docx,.xlsx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          onChange={handleDocumentPick}
+          className="hidden"
+        />
 
         <div
           onClick={e => {
@@ -1207,6 +1549,28 @@ export const ChatView: React.FC<ChatViewProps> = ({
             </div>
           )}
 
+          {attachedDocument && (
+            <div className="flex items-center gap-2.5 pb-2 mb-1 border-b border-[#252536]">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs text-zinc-200 truncate">{attachedDocument.name}</div>
+                <div className="text-[10px] text-emerald-400">
+                  Ready for gemini-4-hydrogen · {(attachedDocument.size / 1024).toFixed(0)} KB
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttachedDocument(null)}
+                className="p-1.5 rounded-lg hover:bg-[#232336] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                title="Remove document"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           <textarea
             ref={textareaRef}
             value={input}
@@ -1214,13 +1578,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
             onKeyDown={handleKeyDown}
             onFocus={() => {
               setTimeout(() => {
-                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                  window.scrollTo(0, 0);
-                }
-                messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
-              }, 160);
+                scrollMessagesToBottom(false);
+              }, 200);
             }}
-            placeholder={attachedImage ? 'Ask Zaric about this image...' : 'Message Zaric...'}
+            placeholder={
+              attachedDocument
+                ? `Ask ${activePersona?.name || 'Zaric'} about ${attachedDocument.name}...`
+                : attachedImage
+                ? `Ask ${activePersona?.name || 'Zaric'} about this image...`
+                : `Message ${activePersona?.name || 'Zaric'}...`
+            }
             rows={1}
             autoCapitalize="sentences"
             autoCorrect="on"
@@ -1244,6 +1611,20 @@ export const ChatView: React.FC<ChatViewProps> = ({
               >
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Vision</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => docInputRef.current?.click()}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs transition cursor-pointer ${
+                  attachedDocument
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-transparent border-[#2b2b3e] text-zinc-400 hover:text-zinc-200 hover:bg-[#202030]'
+                }`}
+                title="Attach PDF, Word, Excel, or PowerPoint file"
+              >
+                <Paperclip className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">File</span>
               </button>
 
               <button
@@ -1296,7 +1677,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 type="button"
                 onClick={() => setIsVoiceOpen(true)}
                 className="p-2 rounded-full hover:bg-[#232336] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                title="Speak with Zaric"
+                title={`Speak with ${activePersona?.name || 'Zaric'}`}
               >
                 <Mic className="w-4 h-4" />
               </button>
@@ -1304,7 +1685,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleSend()}
-                disabled={(!input.trim() && !attachedImage) || isLoading || Boolean(streamingState?.isStreaming)}
+                disabled={
+                  (!input.trim() && !attachedImage && !attachedDocument) ||
+                  isLoading ||
+                  Boolean(streamingState?.isStreaming)
+                }
                 className="flex items-center justify-center w-8 h-8 rounded-full bg-white hover:bg-zinc-200 text-black font-bold transition disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shadow-sm"
                 title="Send message"
               >
@@ -1324,12 +1709,23 @@ export const ChatView: React.FC<ChatViewProps> = ({
         onClose={() => setIsVoiceOpen(false)}
         onSendMessage={handleVoiceMessage}
         conversationId={currentSession?.id}
+        activePersonaId={activePersonaId}
+        activePersona={activePersona}
         provider={provider}
         modelId={modelId}
         searchGrounding={searchGrounding}
         mapsGrounding={mapsGrounding}
         onConversationUpdated={conv => onSessionUpdated(conv)}
         onExecuteActions={onExecuteActions}
+      />
+
+      <DocsAnalyzerModal
+        isOpen={isDocsModalOpen}
+        onClose={() => setIsDocsModalOpen(false)}
+        activeSystemRole={customRoleInstruction.trim() || undefined}
+        onSendResultToChat={summaryText => {
+          void handleSend(summaryText);
+        }}
       />
     </div>
   );

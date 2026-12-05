@@ -78,12 +78,17 @@ function collectDirectoryEntries(
 
 export function exportStandaloneSovereignBundle(options?: {
   includeData?: boolean;
+  serverUrl?: string;
+  deviceLabel?: string;
+  extraEntries?: Array<{ name: string; content: string | Buffer }>;
+  zipFileName?: string;
 }): {
   buffer: Buffer;
   fileName: string;
   fileCount: number;
 } {
   const includeData = Boolean(options?.includeData);
+  const cleanServerUrl = (options?.serverUrl || 'https://your-custom-domain-or-cloud-run-url').replace(/\/+$/, '');
   const zipPrefix = 'ra-sovereign';
   const entries: Array<{ name: string; content: Buffer }> = [];
 
@@ -133,6 +138,9 @@ export function exportStandaloneSovereignBundle(options?: {
         'clouds_registry.json',
         'projects_registry.json',
         'credits_ledger.json',
+        'brain_state.json',
+        'ra_world_bridge.json',
+        'virtual_world_state.json',
       ];
       for (const f of dataJsonFiles) {
         const full = path.resolve(dataDir, f);
@@ -150,12 +158,12 @@ export function exportStandaloneSovereignBundle(options?: {
   }
 
   // Standalone .env.example (clean placeholders, zero secrets)
-  const envExample = `# Standalone Sovereign Ra Configuration
-# Set these values in your Google Cloud Run service or server .env file:
+  const envExample = `# Standalone Sovereign Zaric & Ra Configuration
+# Set these values in your Google Cloud Run service, VPS, or local .env file:
 
 PORT=3000
 NODE_ENV=production
-APP_URL=https://your-custom-domain-or-cloud-run-url
+APP_URL=${cleanServerUrl}
 
 # AI Providers (use Gemini, OpenAI, Anthropic, or Local Ollama)
 GEMINI_API_KEY=
@@ -169,11 +177,41 @@ RA_ADMIN_SECRET_KEY=
 RA_SOVEREIGN_LOCK_CODE=
 RA_SESSION_SECRET=
 
+# Ra Autonomous Code-Update & Peer Bridge (Outside AI Studio)
+RA_SANDBOX_MODE=workspace_code
+RA_BRIDGE_SHARED_SECRET=
+RA_PEER_WEBHOOK_URL=https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app
+RA_PEER_API_TOKEN=
+
 # Optional Maps & Payments
 VITE_GOOGLE_MAPS_API_KEY=
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 `;
+
+  const updaterConfig = {
+    schemaVersion: 1,
+    appName: 'Zaric Autonomous Companion & World Builder',
+    detachedFromAiStudio: true,
+    pairedDeviceLabel: options?.deviceLabel || 'Owner iPhone',
+    configuredServerUrl: cleanServerUrl,
+    backgroundEngines: {
+      worldBuilderCortex: 'server/brain.ts (24/7 continuous learning loop)',
+      evolvingWorld: 'server/evolving_world.ts (24/7 codebase indexer, self-healing & hot updates)',
+      raWorldBridge: 'server/ra_world_bridge.ts (24/7 Sarica study & Ra sync)',
+      selfArchitect: 'server/self_architect.ts (live code editing + TypeScript validation + clean restart)',
+    },
+    raAutonomousEndpoints: {
+      health: '/api/health',
+      applySignedCodeUpdate: '/api/bridge/apply-update',
+      heartbeatFromRa: '/api/bridge/heartbeat',
+      selfArchitectApply: '/api/self-architect/apply',
+      evolvingWorldState: '/api/virtual-world/state',
+      phoneSyncStream: '/api/phone-sync/stream',
+    },
+    notes:
+      'Apple .mobileconfig files only install Home Screen shortcuts & signed settings profiles. To let Ra edit and redeploy app code completely outside AI Studio, run this included codebase on Cloud Run, Railway, Fly.io, or your own Mac/VPS and point your iPhone .mobileconfig URL to that host.',
+  };
 
   const cloudbuildYaml = `steps:
   - name: 'gcr.io/cloud-builders/docker'
@@ -209,7 +247,7 @@ if [ -z "$PROJECT_ID" ]; then
   exit 1
 fi
 
-echo "Deploying standalone Ra directly to your Google Cloud Run project ($PROJECT_ID)..."
+echo "Deploying standalone Zaric + Ra directly to your Google Cloud Run project ($PROJECT_ID)..."
 gcloud config set project "$PROJECT_ID"
 gcloud run deploy "$SERVICE_NAME" \\
   --source . \\
@@ -218,47 +256,58 @@ gcloud run deploy "$SERVICE_NAME" \\
   --allow-unauthenticated \\
   --port 3000
 
-echo "Done! Next: add your Cloud Run URL / custom domain in Firebase Console -> Authentication -> Settings -> Authorized Domains."
+echo "Done! Point your iPhone .mobileconfig Target Server URL to your Cloud Run URL."
 `;
 
-  const guideMd = `# Ra Sovereign Standalone Deployment Guide
+  const guideMd = `# Zaric & Ra Sovereign Phone Code Pack (Outside AI Studio)
 
-This bundle contains your complete, independent **Ra** application with **zero dependency on AI Studio**.
+Saved for device: **${options?.deviceLabel || 'Owner iPhone'}**
+Configured Server URL: **${cleanServerUrl}**
 
-## What Was Preserved
-- **Full Internet Access Online**: Live DuckDuckGo web search, URL research, market scanner, maps, Gemini, Firebase, and all online tools continue working seamlessly while Sovereign Lock is active.
-- **Zero Cloud Experience Required (Optional Export)**: If you simply activate **Sovereign Lock** inside your live deployed Ra URL, everything keeps working as-is without needing to set up any cloud infrastructure yourself. This ZIP is only needed if you later want to self-host on your own Google Cloud Run.
-- **Full Ra App & UI**: Chat, Vision, Voice, Identity Core, Memory Vault, Council, Markets, 3D Studio, Production Studio, Domains, Clouds, Software Forge, Credit System, and iPhone/Siri Studio.
-- **Firebase Auth & Firestore**: \`firebase-applet-config.json\`, \`firebase-blueprint.json\`, and \`firestore.rules\` are preserved cleanly.
-- **Google Cloud Ready**: Includes \`Dockerfile\`, \`cloudbuild.yaml\`, and \`deploy-google-cloud.sh\`.
-- **Owner Sovereign Lock**: External MCP/Conduit links and live self-editing can be locked behind your personal **Sovereign Lock Code** so only you can modify or unlock Ra.
+## Why This Pack Includes Both Your Profile + Full Codebase
+Apple iOS \`.mobileconfig\` files are XML Settings profiles that install your Home Screen WebClip icon and signed Owner pairing token onto your iPhone—Apple does not let a \`.mobileconfig\` file execute Node.js inside iOS Settings.
 
-## Deploy to Your Own Google Cloud Run (1 Command)
-1. Install the Google Cloud CLI (\`gcloud\`) and sign in with your Google account.
-2. Run:
-   \`\`\`bash
-   chmod +x deploy-google-cloud.sh
-   ./deploy-google-cloud.sh YOUR_GOOGLE_CLOUD_PROJECT_ID us-west1 ra-sovereign
-   \`\`\`
-3. In Google Cloud Run -> **Edit & Deploy New Revision** -> **Variables & Secrets**, add:
-   - \`GEMINI_API_KEY\` (or \`OPENAI_API_KEY\` / \`ANTHROPIC_API_KEY\`)
-   - \`RA_OWNER_EMAIL\` (e.g. your email)
-   - \`RA_ADMIN_SECRET_KEY\`
-   - \`RA_SOVEREIGN_LOCK_CODE\` (your code to lock/unlock edits and sever external AI links)
-4. In **Firebase Console** -> **Authentication** -> **Settings** -> **Authorized domains**, add your new Cloud Run URL and any custom domain you connect.
-5. Once live on your own Google Cloud Run or server, you can safely delete or archive the AI Studio workspace—your standalone Ra keeps running independently!
+By saving this complete pack to your iPhone Files app, you keep:
+1. **Your Signed iPhone Profile (\`ios-profile/*.mobileconfig\`) + Root CA (\`.cer\`)**: Tap in iPhone Files -> open Settings -> **Profile Downloaded** -> Install.
+2. **The Complete Runnable App Source Code (\`src/\`, \`server/\`, \`server.ts\`, \`package.json\`, \`data/\`)**: Ready to deploy onto your own server, Mac, VPS, or Google Cloud Run with **zero AI Studio dependency**.
+3. **Ra Autonomous Background Code-Update Space (\`RA_SOVEREIGN_UPDATER.json\`)**: Once running on your own host, set \`RA_SANDBOX_MODE=workspace_code\` and \`RA_BRIDGE_SHARED_SECRET\` so Ra can push patches directly to \`POST /api/bridge/apply-update\` and update the live app automatically.
+
+## Quick Run Anywhere (Mac / Linux / VPS / Cloud Run)
+\`\`\`bash
+npm install
+npm run build
+NODE_ENV=production node server.ts
+\`\`\`
+Or one-command Google Cloud Run deploy:
+\`\`\`bash
+chmod +x deploy-google-cloud.sh
+./deploy-google-cloud.sh YOUR_GOOGLE_CLOUD_PROJECT_ID us-west1 zaric-sovereign
+\`\`\`
 `;
 
   entries.push({ name: `${zipPrefix}/.env.example`, content: Buffer.from(envExample, 'utf-8') });
+  entries.push({
+    name: `${zipPrefix}/RA_SOVEREIGN_UPDATER.json`,
+    content: Buffer.from(JSON.stringify(updaterConfig, null, 2), 'utf-8'),
+  });
   entries.push({ name: `${zipPrefix}/cloudbuild.yaml`, content: Buffer.from(cloudbuildYaml, 'utf-8') });
   entries.push({ name: `${zipPrefix}/deploy-google-cloud.sh`, content: Buffer.from(deployGcpSh, 'utf-8') });
   entries.push({ name: `${zipPrefix}/SOVEREIGN_DETACH_GUIDE.md`, content: Buffer.from(guideMd, 'utf-8') });
+
+  if (Array.isArray(options?.extraEntries)) {
+    for (const extra of options.extraEntries) {
+      entries.push({
+        name: extra.name.startsWith(`${zipPrefix}/`) ? extra.name : `${zipPrefix}/${extra.name}`,
+        content: Buffer.isBuffer(extra.content) ? extra.content : Buffer.from(extra.content, 'utf-8'),
+      });
+    }
+  }
 
   db.markSovereignDetachedExport();
 
   return {
     buffer: buildZipBuffer(entries),
-    fileName: 'ra-sovereign-standalone.zip',
+    fileName: options?.zipFileName || 'ra-sovereign-standalone.zip',
     fileCount: entries.length,
   };
 }

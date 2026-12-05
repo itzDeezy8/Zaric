@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { db } from './db.ts';
+import { geminiQuotaGuard } from './gemini_quota.ts';
 
 export interface SearchResultItem {
   title: string;
@@ -513,15 +514,29 @@ Return ONLY a valid JSON object matching this exact structure:
   "confidenceScore": 92
 }`;
 
-        const geminiRes = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-          },
-        });
+        const verifyModels = geminiQuotaGuard.pickPreferredModels([
+          'gemini-3.1-flash-lite',
+          'gemini-4-hydrogen',
+        ]);
+        let geminiRes: any = null;
+        for (const verifyModel of verifyModels) {
+          try {
+            geminiRes = await ai.models.generateContent({
+              model: verifyModel,
+              contents: prompt,
+              config: {
+                responseMimeType: 'application/json',
+              },
+            });
+            if (geminiRes?.text) break;
+          } catch (mErr: any) {
+            const q = geminiQuotaGuard.recordQuotaError(verifyModel, mErr);
+            if (q.isQuota) continue;
+            throw mErr;
+          }
+        }
 
-        const parsed = JSON.parse(geminiRes.text || '{}');
+        const parsed = geminiRes ? JSON.parse(geminiRes.text || '{}') : {};
         if (parsed.verdict && parsed.perspectives) {
           const report: ResearchVerificationReport = {
             id: `verify-${Date.now()}`,

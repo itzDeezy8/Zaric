@@ -23,10 +23,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       <button
         onClick={install}
         className="flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
-        title="Install Ra App to your device"
+        title="Install Zaric App to your device"
       >
         <Download className="w-3.5 h-3.5" />
-        <span>{compact ? 'Install App' : 'Install Ra App'}</span>
+        <span>{compact ? 'Install App' : 'Install Zaric App'}</span>
       </button>
     );
   }
@@ -37,7 +37,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           onClick={() => setShowIOSGuide(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-[#151522] hover:bg-[#1e1e2f] border border-[#2d2d42] hover:border-amber-500/40 text-zinc-200 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
-          title="Install Ra on iPhone Home Screen & Siri"
+          title="Install Zaric on iPhone Home Screen & Siri"
         >
           <Smartphone className="w-3.5 h-3.5 text-amber-400" />
           <span className="hidden sm:inline">Add to iPhone</span>
@@ -50,7 +50,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <div className="flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-amber-400" />
                   <h3 className="text-sm font-semibold text-zinc-100">
-                    Install Ra on iPhone
+                    Install Zaric on iPhone
                   </h3>
                 </div>
                 <button
@@ -80,14 +80,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     <span className="inline-flex items-center gap-1 text-zinc-100 font-medium">
                       <PlusSquare className="w-3.5 h-3.5 text-amber-400" /> Add to Home Screen
                     </span>
-                    .
+                    . Installs beside Ra with its own Zaric icon.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <span className="font-mono text-amber-400 font-semibold">3.</span>
                   <span>
-                    Want a live <strong>Home Screen Widget</strong> and <strong>“Hey Siri, Ask Ra”</strong>? Open{' '}
-                    <strong>iPhone &amp; Siri</strong> to download the widget file &amp; Siri shortcut bridge.
+                    Want a signed iPhone profile, background connection resume &amp; Siri bridge? Open{' '}
+                    <strong>iPhone &amp; Siri</strong> to download Zaric&apos;s profile &amp; widget kit.
                   </span>
                 </li>
               </ol>

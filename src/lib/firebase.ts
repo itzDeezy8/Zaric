@@ -21,6 +21,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
   doc,
   getDocFromServer,
   onSnapshot,
@@ -32,7 +33,22 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const firestoreDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function initFirestoreClient() {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const firestoreDb = initFirestoreClient();
 
 export const authPersistenceReady: Promise<void> =
   typeof window !== 'undefined'
@@ -110,11 +126,27 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
+async function testConnection(attempt = 0): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    window.addEventListener('online', () => void testConnection(0), { once: true });
+    return;
+  }
   try {
     await getDocFromServer(doc(firestoreDb, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
+    const message = error instanceof Error ? error.message : String(error);
+    const code = (error as { code?: string } | null)?.code;
+    const isOfflineErr =
+      code === 'unavailable' ||
+      message.includes('the client is offline') ||
+      message.includes('Could not reach Cloud Firestore backend');
+    if (isOfflineErr) {
+      if (attempt < 1) {
+        setTimeout(() => {
+          void testConnection(attempt + 1);
+        }, 1200);
+        return;
+      }
       console.error('Please check your Firebase configuration (client is offline).');
     }
   }
@@ -394,7 +426,7 @@ function clampUserVaultForFirestore(user: User, snapshot: Record<string, any>, p
           artEveryNPages: typeof snapshot.bookSeries.artEveryNPages === 'number' ? snapshot.bookSeries.artEveryNPages : 2,
           updatedAt: String(snapshot.bookSeries.updatedAt || new Date().toISOString()).slice(0, 64),
           chapters: Array.isArray(snapshot.bookSeries.chapters)
-            ? snapshot.bookSeries.chapters.slice(0, 30).map((ch: any) => ({
+            ? snapshot.bookSeries.chapters.slice(0, 60).map((ch: any) => ({
                 id: String(ch.id || '').slice(0, 64),
                 bookNumber: typeof ch.bookNumber === 'number' ? ch.bookNumber : 1,
                 chapterNumber: typeof ch.chapterNumber === 'number' ? ch.chapterNumber : 1,
@@ -447,6 +479,16 @@ function clampUserVaultForFirestore(user: User, snapshot: Record<string, any>, p
                   : {}),
                 faceAndBodyLock: String(a.faceAndBodyLock || '').slice(0, 600),
                 defaultWardrobe: String(a.defaultWardrobe || '').slice(0, 300),
+                ...(a.preferredPose === 'standing' || a.preferredPose === 'running' || a.preferredPose === 'combat'
+                  ? { preferredPose: a.preferredPose }
+                  : {}),
+                ...(Array.isArray(a.moodKeywords)
+                  ? { moodKeywords: a.moodKeywords.slice(0, 8).map((k: any) => String(k).slice(0, 48)) }
+                  : {}),
+                ...(a.paletteTheme ? { paletteTheme: String(a.paletteTheme).slice(0, 80) } : {}),
+                ...(Array.isArray(a.paletteColors)
+                  ? { paletteColors: a.paletteColors.slice(0, 6).map((c: any) => String(c).slice(0, 16)) }
+                  : {}),
                 ...(a.lockedFromNote ? { lockedFromNote: String(a.lockedFromNote).slice(0, 200) } : {}),
                 updatedAt: String(a.updatedAt || new Date().toISOString()).slice(0, 64),
               }))

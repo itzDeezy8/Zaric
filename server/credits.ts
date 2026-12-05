@@ -125,8 +125,8 @@ class CreditLedgerEngine {
       version: 1,
       settings: {
         billingEnabled: false,
-        starterCreditsMember: 25,
-        starterCreditsGuest: 10,
+        starterCreditsMember: 250,
+        starterCreditsGuest: 100,
         actionCosts: { ...DEFAULT_ACTION_COSTS },
         packs: DEFAULT_CREDIT_PACKS.map(p => ({ ...p })),
         paymentMethods: {

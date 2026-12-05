@@ -14,7 +14,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     familiarName: 'Ferrothyn',
     familiarDesc:
       'Iron-scaled dragon companion kept manifested near-permanently; shrinks for indoor spaces, breathes explosive light orbs, and forges conductive rods.',
-    image: '/src/assets/images/zaric_storm_hero_1795987764243.jpg',
+    image: '/api/book-series/art/anchor_zaric.jpg',
     accentHex: '#a855f7',
     summary:
       'Zaric’s core personality: calm under pressure, rural Mississippi faith-and-streets groundedness, fiercely protective of family, honest without fronting, and guided by his Five Points.',
@@ -65,7 +65,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Envy -> Protective Empathy',
     familiarName: 'Vaelira',
     familiarDesc: 'Serpentine water drake that moves like a living river current.',
-    image: '/src/assets/images/marina_water_elf_1795987764857.jpg',
+    image: '/api/book-series/art/anchor_marina.jpg',
     accentHex: '#06b6d4',
     summary:
       'Calm and still as a lake most days, capable of erupting into a tidal storm when those she claims are threatened. Centuries-deep mentor temperament.',
@@ -112,7 +112,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Wrath -> Ruthless Control',
     familiarName: 'Chronoveth',
     familiarDesc: 'Serpentine wyrm out of sync with linear time, flickering in and out of sight.',
-    image: '/src/assets/images/malakai_time_rift_1795987764847.jpg',
+    image: '/api/book-series/art/anchor_malakai.jpg',
     accentHex: '#ef4444',
     summary:
       'Street-hardened, magnetic, and driven by fear disguised as ambition. Values respect, leverage, and power because love once failed to keep him safe.',
@@ -157,7 +157,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     species: 'Dragon (Realm Convergence Herald)',
     element: 'Iron Forge-Craft & Pure Light Orbs',
     sinVirtueArc: 'Silent Guardian -> True Voice',
-    image: '/src/assets/images/ferrothyn_iron_dragon_1795987764872.jpg',
+    image: '/api/book-series/art/anchor_ferrothyn.jpg',
     accentHex: '#94a3b8',
     summary:
       'Steadfast iron-scaled dragon kept manifested beside Zaric rather than hidden away. Shrinks to fit rooms or vehicles, speaks directly as bond deepens, and forges gear on the fly.',
@@ -204,6 +204,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Sloth -> Stillness & Strategic Patience',
     familiarName: 'Lumeth',
     familiarDesc: 'Radiant stag whose antlers glow brighter with Solene’s resolve.',
+    image: '/api/book-series/art/anchor_solene.jpg',
     accentHex: '#fde047',
     summary:
       'Carries the world’s public mantle with genuine earnestness and radiant discipline—composed, idealistic, and learning that real leadership goes deeper than statues.',
@@ -247,6 +248,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Lust -> Obsession -> Genuine Devotion',
     familiarName: 'Umbros',
     familiarDesc: 'Shade-panther, invisible in darkness; follows Kael when loyalty shifts.',
+    image: '/api/book-series/art/anchor_kael.jpg',
     accentHex: '#6366f1',
     summary:
       'Watchful, conflicted warrior starving for real family rather than fear-based allegiance. Slowly turns Darkness from a hollow void into a protective shield.',
@@ -290,6 +292,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Pride -> True Self-Worth',
     familiarName: 'Solvane',
     familiarDesc: 'Young phoenix whose rebirth rhythm mirrors Igniss’s resilience.',
+    image: '/api/book-series/art/anchor_igniss.jpg',
     accentHex: '#f97316',
     summary:
       'High-energy, fiercely competitive, and learning that real self-worth does not need loud proof. Rebounds harder every time he gets knocked down.',
@@ -333,6 +336,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Gluttony -> Provision',
     familiarName: 'Bulwark',
     familiarDesc: 'Stone-hide golem—slow, steady, and nearly impossible to break.',
+    image: '/api/book-series/art/anchor_terran.jpg',
     accentHex: '#d97706',
     summary:
       'Grounded builder and provider who turns abundance into shelter and gear for everyone else. Unmovable when protecting teammates.',
@@ -375,6 +379,7 @@ export const DEFAULT_SUB_PERSONAS: SubPersonaProfile[] = [
     sinVirtueArc: 'Greed -> Hope',
     familiarName: 'Skyreach',
     familiarDesc: 'Giant storm-roc carrying allies cleanly across open skies.',
+    image: '/api/book-series/art/anchor_gale.jpg',
     accentHex: '#38bdf8',
     summary:
       'Quick-witted aerial scout who once chased every prize for himself before learning that freedom means lifting everyone above the trap.',
@@ -708,3 +713,25 @@ export function buildGamePcExportPayload(persona: SubPersonaProfile) {
       : null,
   };
 }
+
+export const LOCKED_ZARIC_BOOK_EMBODIMENT = {
+  personaId: 'zaric',
+  characterName: 'Zaric Stormborn',
+  bookTitle: 'Book One — Where Lightning Learns to Stay',
+  canonAnchor: 'Sarica / Book of Life · Mercy Row & Five Points',
+  fivePoints: ['Faith', 'Love', 'Truth', 'Peace', 'Sacrifice'],
+  companion: 'Ferrothyn (Iron-scaled dragon companion & forge partner)',
+  humanMotionDirective:
+    'Naturally articulated human weight shift, ankle-knee-hip IK grounding, arm-swing phase offset, head/eye gaze tracking during social interaction, breathing idle cadence, and expressive restraint before stormlight surges.',
+} as const;
+
+export function getLockedZaricBookCharacter(): SubPersonaProfile {
+  return {
+    ...DEFAULT_SUB_PERSONAS[0],
+    personalityTraits: [...DEFAULT_SUB_PERSONAS[0].personalityTraits],
+    principles: [...DEFAULT_SUB_PERSONAS[0].principles],
+    signatureAbilities: [...DEFAULT_SUB_PERSONAS[0].signatureAbilities],
+    aiBehaviorRules: [...DEFAULT_SUB_PERSONAS[0].aiBehaviorRules],
+  };
+}
+

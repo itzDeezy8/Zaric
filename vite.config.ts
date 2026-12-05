@@ -14,6 +14,7 @@ export default defineConfig(() => {
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
+          'apple-splash.jpg',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
@@ -24,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Zaric',
           description:
             'Zaric — persistent fantasy saga companion, Series Bible, voice studio, and Book One workspace for Where Lightning Learns to Stay.',
-          theme_color: '#07070b',
-          background_color: '#07070b',
+          theme_color: '#07060d',
+          background_color: '#07060d',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
@@ -113,7 +114,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
           type: 'module',
         },
       }),

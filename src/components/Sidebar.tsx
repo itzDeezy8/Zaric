@@ -77,25 +77,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       id: 'mind',
       label: 'Mind & Memory',
-      subtitle: 'Memories & Identity',
+      subtitle: '3D Brain, Personas & Bond',
       icon: Brain,
     },
     {
       id: 'ios',
-      label: 'Phone & Self-Sync',
-      subtitle: 'iPhone, Siri & Live Sync',
+      label: 'Phone & External PWA',
+      subtitle: 'iPhone, Siri & Live Brain Sync',
       icon: Smartphone,
     },
     {
       id: 'architect',
-      label: 'Self-Update Forge',
-      subtitle: 'Live Code, Apps & Cloud',
+      label: isAdmin ? 'Self-Update Forge' : 'Live Code & Cloud',
+      subtitle: isAdmin ? 'Live Code, Apps & Cloud' : 'Sandbox, Domains & Cloud',
       icon: Wrench,
     },
     {
       id: 'system',
-      label: 'System & Security',
-      subtitle: 'Models, Lock & Theme',
+      label: isAdmin ? 'System & Security' : 'Account & Theme',
+      subtitle: isAdmin ? 'Models, Lock & Theme' : 'Profile, Password & Theme',
       icon: Settings,
     },
   ];
@@ -224,7 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Scrollable Unified Modes & Recent Chats */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-2 py-3 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 space-y-5">
           <div>
             {isOpen && (
               <span className="text-[11px] font-semibold text-zinc-500 tracking-wide px-2 pb-1.5 block uppercase">

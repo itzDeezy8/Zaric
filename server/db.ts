@@ -352,11 +352,11 @@ export class RaStorageEngine {
     return {
       poetry: {
         genre: 'poetry',
-        styleSummary: 'Lyrical, flowing free verse rooted in concrete sensory imagery (stormlight, red clay, river tide, fractured time), shifting to short, punchy raw lines during battle beats.',
+        styleSummary: 'Lyrical, human-breathed free verse rooted in concrete sensory imagery (red clay, porch rain, river tide, fractured time), shifting to short jagged lines in battle or emotional peaks—zero synthetic AI tropes.',
         learnedRules: [
-          'Default to free verse with lyrical, flowing imagery; switch to short punchy raw lines in fight/action beats.',
-          'Weave character motifs: galaxy-purple lightning/storm for Zaric, water/tide for Marina, glitching fractured time for Malakai.',
-          'Treat love and war as the same battlefield—every action beat must advance a relationship or internal arc.',
+          'Default to organic free verse shaped by real spoken breath; shift to short punchy raw lines in action or tension beats.',
+          'Use slant rhyme, internal assonance, and grounded sensory nouns instead of generic AI buzzwords ("delve", "tapestry", "symphony", "echoes").',
+          'Treat love, struggle, and war on the same human ground—let imagery carry feeling without neat moralizing summaries.',
         ],
         influences: ['Where Lightning Learns to Stay', 'Spoken Word', 'Lyrical Free Verse'],
         sliders: { tone: 72, pacing: 55, edge: 68, complexity: 65 },
@@ -367,11 +367,11 @@ export class RaStorageEngine {
       },
       lyrics: {
         genre: 'lyrics',
-        styleSummary: 'Rhythmic pocket-locked phrasing with memorable hooks, multisyllabic internal rhymes, and clear song structure.',
+        styleSummary: 'Pocket-locked phrasing with memorable hooks, multisyllabic & slant internal rhymes, natural vocal breath, and lived storytelling without formulaic AI filler.',
         learnedRules: [
-          'Organize songs into clear [Verse], [Pre-Chorus], [Chorus], and [Bridge] sections.',
-          'Keep chorus hooks sticky, repeatable, and rhythmically tight to the beat.',
-          'Use multisyllabic internal rhymes and vivid storytelling over generic filler lines.',
+          'Organize songs into clear [Verse], [Pre-Chorus], [Chorus], and [Bridge] sections with singable/rappable cadence.',
+          'Keep chorus hooks sticky, repeatable, and rhythmically tight to the vocal pocket.',
+          'Favor multisyllabic internal rhymes, slant rhyme, and concrete storytelling over hollow AI filler lines.',
         ],
         influences: ['Storytelling Rap', 'Southern Soul / R&B', 'Hook-Driven Songwriting'],
         sliders: { tone: 70, pacing: 75, edge: 65, complexity: 55 },
@@ -382,13 +382,13 @@ export class RaStorageEngine {
       },
       book: {
         genre: 'book',
-        styleSummary: 'Alternating POV scenes (Zaric, Marina, occasional Malakai interludes) organized in named Parts, blending rural Mississippi realism with mythic realm-rift fantasy.',
+        styleSummary: 'Close-POV character scenes and chapters with high sentence variation ("burstiness"), subtext-driven dialogue, tactile setting grit, and authentic human narrative voice.',
         learnedRules: [
-          'Organize chapters as named Parts ("The Ones Who Have Never Been Chosen", "Lightning Learns to Land", "What the Storm Leaves Standing").',
-          'Keep Book Two/Three seeds planted rather than resolved early (demigod parentage, Solene reckoning, Kael’s defection, full Realm Convergence).',
-          'Show love and war on the same battlefield through physical action, breath, and subtext.',
+          'Vary sentence and paragraph rhythm dramatically (sharp short beats beside winding reflections) to preserve natural human cadence.',
+          'Filter every scene through deep character POV, physical action, and subtext rather than summary exposition or neat moral wrap-ups.',
+          'Ban synthetic LLM clichés ("not X, but Y", "delve", "tapestry", "luminous", "ultimately") across prose and dialogue.',
         ],
-        influences: ['Where Lightning Learns to Stay', 'Character-Driven Fantasy'],
+        influences: ['Where Lightning Learns to Stay', 'Character-Driven Fiction & Southern Realism'],
         sliders: { tone: 68, pacing: 60, edge: 62, complexity: 72 },
         samples: [],
         feedbackHistory: [],
@@ -483,9 +483,15 @@ export class RaStorageEngine {
           },
         };
 
-        // Migrate legacy "Ra" core identity to "Zaric" while keeping version history & user memories
+        // Migrate legacy Ra or pre-Oma Zaric core identity to the updated companion/builder/strategist identity while keeping version history & user memories
         const activeId = this.getActiveIdentity();
-        if (activeId.id === 'ra-core-identity' && !this.data.identity.versions.some(v => v.id === 'zaric-core-identity')) {
+        const hasUpdatedJoshuaIdentity = this.data.identity.versions.some(
+          v => typeof v.origin === 'string' && v.origin.includes('Oma, Mississippi')
+        );
+        if (
+          !hasUpdatedJoshuaIdentity &&
+          (activeId.id === 'ra-core-identity' || activeId.id === 'zaric-core-identity')
+        ) {
           const nextVer = Math.max(...this.data.identity.versions.map(v => v.version), 1) + 1;
           const zaricProfile: IdentityProfile = {
             ...INITIAL_IDENTITY,
@@ -503,7 +509,7 @@ export class RaStorageEngine {
             }
           }
 
-          // Prepend Zaric welcome thread so the first visible session feels immediately Zaric-native
+          // Prepend Zaric welcome thread if missing
           const defaultConv = this.getDefaultSchema().conversations[0];
           if (defaultConv && !this.data.conversations.some(c => c.id === 'conv-zaric-welcome')) {
             this.data.conversations.unshift({

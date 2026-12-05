@@ -16,13 +16,18 @@ import { api } from '../api.js';
 
 interface IdentityEditorProps {
   onIdentityUpdated?: () => void;
+  isAdmin?: boolean;
 }
 
-export const IdentityEditor: React.FC<IdentityEditorProps> = ({ onIdentityUpdated }) => {
+export const IdentityEditor: React.FC<IdentityEditorProps> = ({
+  onIdentityUpdated,
+  isAdmin = false,
+}) => {
   const [identity, setIdentity] = useState<IdentityProfile | null>(null);
   const [history, setHistory] = useState<IdentityProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmRollbackVersion, setConfirmRollbackVersion] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // Form fields
@@ -102,8 +107,8 @@ export const IdentityEditor: React.FC<IdentityEditorProps> = ({ onIdentityUpdate
   };
 
   const handleRollback = async (version: number) => {
-    if (!confirm(`Are you sure you want to rollback Ra's identity to version v${version}?`)) return;
-
+    if (!isAdmin) return;
+    setConfirmRollbackVersion(null);
     try {
       const res = await api.rollbackIdentity(version);
       setStatusMessage({
@@ -155,17 +160,24 @@ export const IdentityEditor: React.FC<IdentityEditorProps> = ({ onIdentityUpdate
             <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
               Identity belongs to this application, not to model providers. External web pages and model outputs cannot silently rewrite Ra's traits or boundaries. All edits create a versioned checkpoint with instant rollback.
             </p>
+            {!isAdmin && (
+              <p className="text-[11px] font-mono text-amber-300 mt-1.5">
+                View-only mode: Master Identity changes and version rollbacks require Owner Admin access.
+              </p>
+            )}
           </div>
         </div>
 
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition cursor-pointer disabled:opacity-50 flex-shrink-0"
-        >
-          <Save className="w-4 h-4" />
-          <span>{saving ? 'Saving v' + ((identity?.version || 1) + 1) + '...' : 'Save New Version'}</span>
-        </button>
+        {isAdmin && (
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition cursor-pointer disabled:opacity-50 flex-shrink-0"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Saving v' + ((identity?.version || 1) + 1) + '...' : 'Save New Version'}</span>
+          </button>
+        )}
       </div>
 
       {statusMessage && (
@@ -442,14 +454,31 @@ export const IdentityEditor: React.FC<IdentityEditorProps> = ({ onIdentityUpdate
                     <span className="text-zinc-500">
                       {ver.personalityTraits.length} traits · {ver.principles.length} principles
                     </span>
-                    {!isActive && (
-                      <button
-                        onClick={() => handleRollback(ver.version)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e1e2d] hover:bg-[#2b2b40] text-amber-300 border border-amber-500/30 transition text-[11px]"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Rollback to v{ver.version}</span>
-                      </button>
+                    {!isActive && isAdmin && (
+                      confirmRollbackVersion === ver.version ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => void handleRollback(ver.version)}
+                            className="px-2.5 py-1 rounded bg-amber-500 text-black font-semibold text-[11px] cursor-pointer"
+                          >
+                            Confirm v{ver.version}
+                          </button>
+                          <button
+                            onClick={() => setConfirmRollbackVersion(null)}
+                            className="px-2 py-1 rounded bg-[#181826] text-zinc-300 text-[11px] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmRollbackVersion(ver.version)}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e1e2d] hover:bg-[#2b2b40] text-amber-300 border border-amber-500/30 transition text-[11px] cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Rollback to v{ver.version}</span>
+                        </button>
+                      )
                     )}
                   </div>
                 </div>

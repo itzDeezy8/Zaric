@@ -8,6 +8,7 @@ export interface ThemeColorPreset {
   name: string;
   hex: string;
   swatchClass: string;
+  themeNote?: string;
 }
 
 export const RA_THEME_PRESETS: ThemeColorPreset[] = [
@@ -20,6 +21,57 @@ export const RA_THEME_PRESETS: ThemeColorPreset[] = [
   { name: 'Terran Moss', hex: '#10b981', swatchClass: 'bg-[#10b981]' },
   { name: 'Kael Shadow', hex: '#6366f1', swatchClass: 'bg-[#6366f1]' },
   { name: 'Solene Silver', hex: '#e4e4e7', swatchClass: 'bg-[#e4e4e7]' },
+];
+
+export const SAGA_THEME_PRESETS: ThemeColorPreset[] = [
+  {
+    name: 'Unscripted Storm',
+    hex: '#9333ea',
+    swatchClass: 'bg-[#9333ea]',
+    themeNote: 'Zaric’s lightning & Five Points resolve',
+  },
+  {
+    name: 'Porchlight Hymn',
+    hex: '#eab308',
+    swatchClass: 'bg-[#eab308]',
+    themeNote: 'Mississippi evening warmth & faith',
+  },
+  {
+    name: 'Red Clay Roots',
+    hex: '#c2410c',
+    swatchClass: 'bg-[#c2410c]',
+    themeNote: 'Southern earth, family & farming fields',
+  },
+  {
+    name: 'River Elder Teal',
+    hex: '#0d9488',
+    swatchClass: 'bg-[#0d9488]',
+    themeNote: 'Southern river current & realm threshold',
+  },
+  {
+    name: 'Divine Dawn',
+    hex: '#38bdf8',
+    swatchClass: 'bg-[#38bdf8]',
+    themeNote: 'Open sky after the storm & grace',
+  },
+  {
+    name: 'Time-Rift Cobalt',
+    hex: '#3b82f6',
+    swatchClass: 'bg-[#3b82f6]',
+    themeNote: 'Chronoveth fractures & unlinear time',
+  },
+  {
+    name: 'Veil Crimson',
+    hex: '#e11d48',
+    swatchClass: 'bg-[#e11d48]',
+    themeNote: 'Demon Realm breach & sacrifice cost',
+  },
+  {
+    name: 'Midnight Bayou',
+    hex: '#4f46e5',
+    swatchClass: 'bg-[#4f46e5]',
+    themeNote: 'Hard streets after dark & exile shadow',
+  },
 ];
 
 export function normalizeHexColor(value: string | null | undefined): string {
@@ -111,7 +163,8 @@ export const ThemeColorPicker: React.FC<ThemeColorPickerProps> = ({
   onChangeThemeColor,
 }) => {
   const activeHex = normalizeHexColor(themeColor);
-  const activePreset = RA_THEME_PRESETS.find(p => p.hex.toLowerCase() === activeHex);
+  const allPresets = [...RA_THEME_PRESETS, ...SAGA_THEME_PRESETS];
+  const activePreset = allPresets.find(p => p.hex.toLowerCase() === activeHex);
 
   return (
     <div className="bg-[#111118] border border-amber-500/30 rounded-xl p-4 space-y-4">
@@ -150,34 +203,78 @@ export const ThemeColorPicker: React.FC<ThemeColorPickerProps> = ({
 
       {/* Swatch Presets + Custom Picker */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
-        <div className="md:col-span-2 bg-[#09090e] border border-[#232331] rounded-xl p-3 space-y-2.5">
-          <div className="text-[11px] font-medium text-zinc-400 flex items-center gap-1.5">
-            <Palette className="w-3.5 h-3.5 text-amber-400" />
-            <span>Saga Element &amp; Storm Colors</span>
-          </div>
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-            {RA_THEME_PRESETS.map(preset => {
-              const selected = activeHex === preset.hex.toLowerCase();
-              return (
-                <button
-                  key={preset.hex}
-                  type="button"
-                  onClick={() => onChangeThemeColor(preset.hex)}
-                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
-                    selected
-                      ? 'bg-amber-500/15 border-amber-400 text-amber-200'
-                      : 'bg-[#12121b] hover:bg-[#191926] border-[#262638] text-zinc-300'
-                  }`}
-                >
-                  <span
-                    className={`w-4 h-4 rounded-full shrink-0 border border-white/20 flex items-center justify-center ${preset.swatchClass}`}
+        <div className="md:col-span-2 bg-[#09090e] border border-[#232331] rounded-xl p-3 space-y-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-medium text-zinc-400 flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5 text-amber-400" />
+              <span>Character &amp; Element Colors</span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              {RA_THEME_PRESETS.map(preset => {
+                const selected = activeHex === preset.hex.toLowerCase();
+                return (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    onClick={() => onChangeThemeColor(preset.hex)}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+                      selected
+                        ? 'bg-amber-500/15 border-amber-400 text-amber-200'
+                        : 'bg-[#12121b] hover:bg-[#191926] border-[#262638] text-zinc-300'
+                    }`}
                   >
-                    {selected && <Check className="w-2.5 h-2.5 text-black stroke-[3]" />}
-                  </span>
-                  <span className="text-[11px] font-medium truncate">{preset.name}</span>
-                </button>
-              );
-            })}
+                    <span
+                      className={`w-4 h-4 rounded-sm shrink-0 border border-white/20 flex items-center justify-center ${preset.swatchClass}`}
+                    >
+                      {selected && <Check className="w-2.5 h-2.5 text-black stroke-[3]" />}
+                    </span>
+                    <span className="text-[11px] font-medium truncate">{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#1c1c28] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <div className="text-[11px] font-medium text-zinc-300 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-400" />
+                <span>Where Lightning Learns to Stay — Saga Theme Palette</span>
+              </div>
+              <span className="text-[10px] font-mono text-zinc-500">
+                Realms, Faith &amp; Storm Motifs
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {SAGA_THEME_PRESETS.map(preset => {
+                const selected = activeHex === preset.hex.toLowerCase();
+                return (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    onClick={() => onChangeThemeColor(preset.hex)}
+                    title={preset.themeNote ? `${preset.name}: ${preset.themeNote}` : preset.name}
+                    className={`flex items-start gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+                      selected
+                        ? 'bg-amber-500/15 border-amber-400 text-amber-200'
+                        : 'bg-[#12121b] hover:bg-[#191926] border-[#262638] text-zinc-300'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 mt-0.5 rounded-sm shrink-0 border border-white/20 flex items-center justify-center ${preset.swatchClass}`}
+                    >
+                      {selected && <Check className="w-2.5 h-2.5 text-black stroke-[3]" />}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium truncate">{preset.name}</div>
+                      {preset.themeNote && (
+                        <div className="text-[10px] text-zinc-500 truncate">{preset.themeNote}</div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

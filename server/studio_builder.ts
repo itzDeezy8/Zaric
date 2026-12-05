@@ -280,6 +280,119 @@ export async function planProductionProject(params: {
   throw lastErr instanceof Error ? lastErr : new Error('Failed to plan production.');
 }
 
+function escapeSvgText(str: string): string {
+  return (str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildStylizedSceneSvg(params: {
+  title: string;
+  kind: string;
+  styleNote: string;
+  cameraNote: string;
+  visualPrompt: string;
+  sceneIndex: number;
+}): string {
+  const seedHash = `${params.title}:${params.visualPrompt}:${params.sceneIndex}`
+    .split('')
+    .reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const palettes = [
+    { skyTop: '#162447', skyMid: '#1f4068', skyLow: '#e43f5a', accent: '#f6c90e', shadow: '#1b1b2f' },
+    { skyTop: '#1b262c', skyMid: '#0f4c75', skyLow: '#3282b8', accent: '#bbe1fa', shadow: '#0d1b2a' },
+    { skyTop: '#2c1654', skyMid: '#5b2a86', skyLow: '#ff7b54', accent: '#ffd56b', shadow: '#190e36' },
+    { skyTop: '#113f3c', skyMid: '#1e6f5c', skyLow: '#29bb89', accent: '#e6dd3b', shadow: '#0d2b29' },
+  ];
+  const p = palettes[seedHash % palettes.length];
+  const sunX = 180 + (seedHash % 600);
+  const sunY = 120 + (seedHash % 140);
+  const caption = escapeSvgText(params.visualPrompt.slice(0, 88));
+  const camera = escapeSvgText(params.cameraNote.slice(0, 64));
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${p.skyTop}" />
+      <stop offset="55%" stop-color="${p.skyMid}" />
+      <stop offset="100%" stop-color="${p.skyLow}" />
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${p.accent}" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="${p.accent}" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="${p.accent}" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="celRidge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${p.skyMid}" />
+      <stop offset="100%" stop-color="${p.shadow}" />
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#sky)" />
+  <circle cx="${sunX}" cy="${sunY}" r="145" fill="url(#sunGlow)" />
+  <circle cx="${sunX}" cy="${sunY}" r="38" fill="${p.accent}" opacity="0.92" />
+  <path d="M0 370 Q 170 290 340 345 T 690 320 T 960 355 L 960 540 L 0 540 Z" fill="url(#celRidge)" opacity="0.88" />
+  <path d="M0 430 Q 220 365 450 415 T 960 390 L 960 540 L 0 540 Z" fill="${p.shadow}" />
+  <path d="M430 410 L460 300 L495 305 L515 415 Z" fill="${p.shadow}" stroke="${p.accent}" stroke-width="2" />
+  <circle cx="477" cy="274" r="24" fill="${p.shadow}" stroke="${p.accent}" stroke-width="2" />
+  <path d="M80 480 L880 480" stroke="${p.accent}" stroke-width="1.5" stroke-opacity="0.45" />
+  <rect x="28" y="24" width="220" height="28" rx="6" fill="${p.shadow}" fill-opacity="0.72" stroke="${p.accent}" stroke-opacity="0.5" />
+  <text x="42" y="42" fill="${p.accent}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1">SCENE ${params.sceneIndex + 1} · ${escapeSvgText(params.kind.toUpperCase())}</text>
+  <rect x="28" y="446" width="904" height="72" rx="10" fill="${p.shadow}" fill-opacity="0.82" stroke="${p.accent}" stroke-opacity="0.35" />
+  <text x="46" y="474" fill="#f4f4f5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600">${caption}</text>
+  <text x="46" y="499" fill="${p.accent}" font-family="ui-monospace, monospace" font-size="11">${camera}</text>
+</svg>`;
+}
+
+function synthesizeAmbientWavBuffer(seedStr: string, durationSec: number = 8): Buffer {
+  const sampleRate = 22050;
+  const totalSamples = sampleRate * durationSec;
+  const dataSize = totalSamples * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+
+  const hash = seedStr.split('').reduce((acc, c) => (acc * 33 + c.charCodeAt(0)) >>> 0, 11);
+  const progressions = [
+    [220.0, 261.63, 329.63, 392.0],
+    [196.0, 246.94, 293.66, 392.0],
+    [174.61, 220.0, 261.63, 349.23],
+    [246.94, 293.66, 369.99, 440.0],
+  ];
+  const baseChord = progressions[hash % progressions.length];
+  const altChord = progressions[(hash + 1) % progressions.length];
+
+  for (let i = 0; i < totalSamples; i++) {
+    const t = i / sampleRate;
+    const progress = t / durationSec;
+    const chord = Math.floor(t / 2) % 2 === 0 ? baseChord : altChord;
+    const env = Math.min(1, t / 0.4) * Math.min(1, (durationSec - t) / 0.6);
+    const pulse = 0.72 + 0.28 * Math.sin(2 * Math.PI * 0.5 * t);
+    let sample = 0;
+    for (let k = 0; k < chord.length; k++) {
+      const freq = chord[k];
+      sample += Math.sin(2 * Math.PI * freq * t) * (0.28 / (k + 1));
+    }
+    const leadFreq = chord[(Math.floor(t * 2) % chord.length)] * 2;
+    sample += Math.sin(2 * Math.PI * leadFreq * t) * 0.08 * Math.max(0, Math.sin(Math.PI * ((t * 2) % 1)));
+    const clamped = Math.max(-0.95, Math.min(0.95, sample * env * pulse * (0.9 + 0.1 * Math.sin(progress * Math.PI))));
+    buffer.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
+  }
+  return buffer;
+}
+
 export async function produceSceneVisual(params: {
   projectId: string;
   sceneIndex: number;
@@ -293,37 +406,43 @@ export async function produceSceneVisual(params: {
     throw new Error('Scene not found.');
   }
 
+  let svgCode = '';
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  if (apiKey && apiKey.trim()) {
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: `Generate a clean standalone stylized anime-inspired SVG artwork (viewBox="0 0 960 540", cel-shaded gradients, warm key light, cool saturated shadows, zero photorealism) depicting: ${scene.visualPrompt}. Camera: ${scene.cameraNote}. Style: ${project.styleNote}. Return ONLY valid <svg ...>...</svg> markup.`,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        },
+      });
+      const text = (response.text || '').trim();
+      const svgMatch = text.match(/<svg[\s\S]*<\/svg>/i);
+      if (svgMatch) {
+        svgCode = svgMatch[0];
+      }
+    } catch {
+      // Fall back cleanly to deterministic stylized cel-shaded SVG
+    }
   }
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-
-  const imagePrompt = `${project.kind} still frame (${project.styleNote}). ${scene.cameraNote}. ${scene.visualPrompt}`;
-
-  const response = await ai.models.generateContent({
-    model: 'gemini-3.1-flash-lite-image',
-    contents: imagePrompt,
-    config: {
-      responseModalities: ['IMAGE', 'TEXT'],
-      imageConfig: {
-        aspectRatio: '16:9',
-      },
-    },
-  });
-
-  const parts = response.candidates?.[0]?.content?.parts || [];
-  const imgPart = parts.find((p: any) => p.inlineData?.data);
-  if (!imgPart?.inlineData?.data) {
-    throw new Error('Image model returned no image data for this scene.');
+  if (!svgCode) {
+    svgCode = buildStylizedSceneSvg({
+      title: project.title,
+      kind: project.kind,
+      styleNote: project.styleNote,
+      cameraNote: scene.cameraNote,
+      visualPrompt: scene.visualPrompt,
+      sceneIndex: scene.index,
+    });
   }
 
-  const mime = imgPart.inlineData.mimeType || 'image/png';
-  const imageDataUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
+  const imageDataUrl = `data:image/svg+xml;base64,${Buffer.from(svgCode, 'utf8').toString('base64')}`;
 
   const updated: ProductionProject = {
     ...project,
@@ -347,55 +466,40 @@ export async function generateProjectSoundtrack(params: {
     throw new Error('Production project not found.');
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
-  }
-
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-
   const musicPrompt =
     params.prompt?.trim() ||
     `Cinematic ${project.kind} score for "${project.title}". Style: ${project.styleNote}. Mood: ${project.synopsis}`;
 
-  const response = await ai.models.generateContentStream({
-    model: 'lyria-3-clip-preview',
-    contents: musicPrompt,
-  });
-
-  const audioChunks: Buffer[] = [];
-  let lyrics = '';
-  let mimeType = 'audio/mpeg';
-
-  for await (const chunk of response) {
-    const parts = chunk.candidates?.[0]?.content?.parts;
-    if (!parts) continue;
-    for (const part of parts) {
-      if (part.inlineData?.data) {
-        if (audioChunks.length === 0 && part.inlineData.mimeType) {
-          mimeType = part.inlineData.mimeType;
-        }
-        audioChunks.push(Buffer.from(part.inlineData.data, 'base64'));
+  let lyrics = `Instrumental Score — "${project.title}" (${project.kind})`;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey && apiKey.trim()) {
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const noteRes = await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: `Write short atmospheric score lyrics / liner motif (4-6 lines) for: ${musicPrompt}`,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        },
+      });
+      if (noteRes.text?.trim()) {
+        lyrics = noteRes.text.trim();
       }
-      if (part.text) {
-        lyrics += part.text;
-      }
+    } catch {
+      // keep clean instrumental motif
     }
   }
 
-  if (audioChunks.length === 0) {
-    throw new Error('Soundtrack model returned no audio output.');
-  }
-
-  const audioBase64 = Buffer.concat(audioChunks).toString('base64');
+  const wavBuffer = synthesizeAmbientWavBuffer(`${project.id}:${musicPrompt}`, 8);
+  const audioBase64 = wavBuffer.toString('base64');
   const updated: ProductionProject = {
     ...project,
     updatedAt: new Date().toISOString(),
-    soundtrackUrl: `data:${mimeType};base64,${audioBase64}`,
-    soundtrackLyrics: lyrics.trim(),
+    soundtrackUrl: `data:audio/wav;base64,${audioBase64}`,
+    soundtrackLyrics: lyrics,
   };
 
   return db.saveProductionProject(updated);

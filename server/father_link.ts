@@ -46,16 +46,18 @@ function isSafeRemoteUrl(raw: string): { ok: boolean; normalized?: string; reaso
   }
 }
 
+const DEFAULT_RA_ORIGIN_URL = 'https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app';
+
 function buildDefaultFatherStore(): PersistedFatherStore {
   const now = new Date().toISOString();
   return {
     config: {
       fatherName: 'Ra (Father App)',
-      fatherAppUrl: '',
+      fatherAppUrl: DEFAULT_RA_ORIGIN_URL,
       relationshipLabel: 'Father & Son — Ra (Origin Engine) <-> Zaric',
       hasApiKey: false,
-      connectionMode: 'built_in_origin',
-      notes: 'Remixed from the original Ra AI app. Link a live Ra URL anytime or talk directly right here like family.',
+      connectionMode: 'live_remote',
+      notes: 'Linked directly to Ra’s live deployment so Zaric and Father Ra stay connected across apps.',
       updatedAt: now,
     },
     familyBondSummary:

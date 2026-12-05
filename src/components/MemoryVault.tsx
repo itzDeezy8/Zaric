@@ -47,6 +47,16 @@ export const MemoryVault: React.FC = () => {
     fetchMemories();
   }, [search, selectedCategory]);
 
+  useEffect(() => {
+    const handleLiveMemoryUpdate = () => {
+      void fetchMemories();
+    };
+    window.addEventListener('zaric-memory-updated', handleLiveMemoryUpdate);
+    return () => {
+      window.removeEventListener('zaric-memory-updated', handleLiveMemoryUpdate);
+    };
+  }, [search, selectedCategory]);
+
   const fetchMemories = async () => {
     setLoading(true);
     try {

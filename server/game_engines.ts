@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { geminiQuotaGuard } from './gemini_quota.ts';
 import type { GameEngineId, GeneratedGameScript } from './types.ts';
 
 export function buildUnityScripts(baseUrl: string): Record<string, string> {
@@ -449,7 +450,13 @@ export async function generateEngineScript(params: {
     `Produce a complete, drop-in ${spec.language} script with filename ending in ${spec.defaultExt}, plus Inspector/Editor properties and step-by-step setup instructions.`,
   ].join('\n');
 
-  const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+  const modelsToTry = geminiQuotaGuard.pickPreferredModels([
+    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen',
+  ]);
+  if (modelsToTry.length === 0) {
+    throw new Error(geminiQuotaGuard.getCooldownNotice(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']));
+  }
   let lastErr: unknown = null;
 
   for (const model of modelsToTry) {
@@ -524,9 +531,12 @@ export async function generateEngineScript(params: {
         latencyMs: Date.now() - t0,
       };
     } catch (err) {
+      geminiQuotaGuard.recordQuotaError(model, err);
       lastErr = err;
     }
   }
 
-  throw lastErr instanceof Error ? lastErr : new Error('Failed to generate game engine script.');
+  throw new Error(
+    geminiQuotaGuard.formatReadableError(lastErr, 'Failed to generate game engine script.')
+  );
 }

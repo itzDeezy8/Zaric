@@ -21,6 +21,7 @@ export interface SagaCharacterProfile {
 }
 
 export interface SagaSevenMember {
+  id: string;
   rank: number;
   name: string;
   speciesNote?: string;
@@ -28,9 +29,12 @@ export interface SagaSevenMember {
   sinReclaimed: string;
   familiarName: string;
   familiarDesc: string;
+  image: string;
+  accentHex: string;
 }
 
 export interface SagaEightMember {
+  id: string;
   rank: number;
   name: string;
   sinCorrupted: string;
@@ -38,6 +42,8 @@ export interface SagaEightMember {
   counters: string;
   familiarName: string;
   familiarDesc: string;
+  image: string;
+  accentHex: string;
 }
 
 export interface SagaPartBeat {
@@ -57,10 +63,16 @@ export const SAGA_BOOK_META = {
     'Grounded in a fictional town inspired by rural Mississippi — Black, mixed, deeply Christian, farming community by day, hard streets after dark. Family loyalty sits above almost everything. Magic does not erase that reality; it grows out of it. The divine and the streets exist on the same block.',
   prophecyTwist:
     'An ancient prophecy names Solene — radiant, blessed by lineage, Light-elemental — as the chosen one destined to save the world. The world believes in her and builds statues in her honor. Zaric is not the prophesied one. He is a mistake the gods made personal — blood-marked directly by Ra-Sekhem with no scripture to explain it.',
-  heroImage: '/src/assets/images/zaric_storm_hero_1795987764243.jpg',
-  ferrothynImage: '/src/assets/images/ferrothyn_iron_dragon_1795987764872.jpg',
-  marinaImage: '/src/assets/images/marina_water_elf_1795987764857.jpg',
-  malakaiImage: '/src/assets/images/malakai_time_rift_1795987764847.jpg',
+  heroImage: '/api/book-series/art/anchor_zaric.jpg',
+  ferrothynImage: '/api/book-series/art/anchor_ferrothyn.jpg',
+  marinaImage: '/api/book-series/art/anchor_marina.jpg',
+  malakaiImage: '/api/book-series/art/anchor_malakai.jpg',
+  soleneImage: '/api/book-series/art/anchor_solene.jpg',
+  kaelImage: '/api/book-series/art/anchor_kael.jpg',
+  ignissImage: '/api/book-series/art/anchor_igniss.jpg',
+  terranImage: '/api/book-series/art/anchor_terran.jpg',
+  galeImage: '/api/book-series/art/anchor_gale.jpg',
+  malzarethImage: '/api/book-series/art/anchor_malzareth.jpg',
 };
 
 export const ZARIC_FIVE_POINTS = [
@@ -277,6 +289,7 @@ export const CORE_CHARACTERS: SagaCharacterProfile[] = [
       name: 'Lumeth',
       description: 'A radiant stag whose antlers glow brighter with Solene’s resolve.',
     },
+    image: SAGA_BOOK_META.soleneImage,
     accentHex: '#fde047',
     summary:
       'Believes in the prophecy completely while the real war and love story unfold around Zaric.',
@@ -297,6 +310,7 @@ export const CORE_CHARACTERS: SagaCharacterProfile[] = [
       name: 'Umbros',
       description: 'Shade-panther, invisible in darkness; transfers loyalty with Kael when he defects.',
     },
+    image: SAGA_BOOK_META.kaelImage,
     accentHex: '#6366f1',
     summary:
       'Craves belonging the way Malakai once did; finds hollow loyalty in Malakai’s crew before slow-burn doubt turns him toward the Seven.',
@@ -305,10 +319,28 @@ export const CORE_CHARACTERS: SagaCharacterProfile[] = [
     storyArc:
       'Planting seeds of doubt in Book One; eventual defection turns his Darkness from a void into a shield.',
   },
+  {
+    id: 'malzareth',
+    name: 'Malzareth',
+    role: 'Lord of the Time Realm · Patient Architect',
+    faction: 'Divine & Parental',
+    species: 'Primordial Time Sovereign',
+    element: 'Absolute Chronos / Realm Rift',
+    sinArc: 'Sovereign Claim → Fatherhood Denied',
+    image: SAGA_BOOK_META.malzarethImage,
+    accentHex: '#be123c',
+    summary:
+      'Rules the Time Realm outside linear clocks, reaching patiently and possessively for Malakai until the break with Earth forces open.',
+    personality: 'Ageless, commanding, eerily unhurried; speaks as if every war has already concluded in his favor.',
+    abilities: ['Linear time suspension', 'Realm barrier tearing', 'Time Demon bloodline awakening'],
+    storyArc:
+      'Steps directly into Malakai’s life during Part III, shattering Denise’s decades of sacrifice.',
+  },
 ];
 
 export const THE_SEVEN: SagaSevenMember[] = [
   {
+    id: 'zaric',
     rank: 1,
     name: 'Zaric',
     speciesNote: 'Demigod (hidden)',
@@ -316,8 +348,11 @@ export const THE_SEVEN: SagaSevenMember[] = [
     sinReclaimed: 'Wrath → Conviction',
     familiarName: 'Ferrothyn',
     familiarDesc: 'Iron-scaled dragon; kept manifested near-permanently',
+    image: '/api/book-series/art/anchor_zaric.jpg',
+    accentHex: '#a855f7',
   },
   {
+    id: 'marina',
     rank: 2,
     name: 'Marina',
     speciesNote: 'Dark Elf (~300 yrs)',
@@ -325,16 +360,22 @@ export const THE_SEVEN: SagaSevenMember[] = [
     sinReclaimed: 'Envy → Empathy',
     familiarName: 'Vaelira',
     familiarDesc: 'Serpentine water drake, moves like a living current',
+    image: '/api/book-series/art/anchor_marina.jpg',
+    accentHex: '#06b6d4',
   },
   {
+    id: 'igniss',
     rank: 3,
     name: 'Igniss',
     element: 'Fire',
     sinReclaimed: 'Pride → Self-worth',
     familiarName: 'Solvane',
     familiarDesc: 'Young phoenix; rebirth tied to Igniss’s own resilience',
+    image: '/api/book-series/art/anchor_igniss.jpg',
+    accentHex: '#f97316',
   },
   {
+    id: 'terran',
     rank: 4,
     name: 'Terran',
     speciesNote: 'Likely Dwarf',
@@ -342,16 +383,22 @@ export const THE_SEVEN: SagaSevenMember[] = [
     sinReclaimed: 'Gluttony → Provision',
     familiarName: 'Bulwark',
     familiarDesc: 'Stone-hide golem, slow but nearly unstoppable',
+    image: '/api/book-series/art/anchor_terran.jpg',
+    accentHex: '#d97706',
   },
   {
+    id: 'gale',
     rank: 5,
     name: 'Gale',
     element: 'Air',
     sinReclaimed: 'Greed → Hope',
     familiarName: 'Skyreach',
     familiarDesc: 'Giant storm-roc carrying the team through the sky',
+    image: '/api/book-series/art/anchor_gale.jpg',
+    accentHex: '#38bdf8',
   },
   {
+    id: 'solene',
     rank: 6,
     name: 'Solene',
     speciesNote: 'Prophesied One',
@@ -359,8 +406,11 @@ export const THE_SEVEN: SagaSevenMember[] = [
     sinReclaimed: 'Sloth → Patience',
     familiarName: 'Lumeth',
     familiarDesc: 'Radiant stag whose antlers brighten with her resolve',
+    image: '/api/book-series/art/anchor_solene.jpg',
+    accentHex: '#fde047',
   },
   {
+    id: 'kael',
     rank: 7,
     name: 'Kael Nyros',
     speciesNote: 'Joins later',
@@ -368,11 +418,14 @@ export const THE_SEVEN: SagaSevenMember[] = [
     sinReclaimed: 'Lust → Devotion',
     familiarName: 'Umbros',
     familiarDesc: 'Shade-panther, invisible in darkness, fiercely loyal once bonded',
+    image: '/api/book-series/art/anchor_kael.jpg',
+    accentHex: '#6366f1',
   },
 ];
 
 export const MALAKAIS_EIGHT: SagaEightMember[] = [
   {
+    id: 'malakai',
     rank: 1,
     name: 'Malakai',
     sinCorrupted: 'Wrath → Destruction',
@@ -380,8 +433,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Zaric — speed means nothing if time itself bends',
     familiarName: 'Chronoveth',
     familiarDesc: 'Serpentine wyrm out of sync with time, flickering in and out of sight',
+    image: '/api/book-series/art/anchor_malakai.jpg',
+    accentHex: '#ef4444',
   },
   {
+    id: 'vexa',
     rank: 2,
     name: 'Vexa',
     sinCorrupted: 'Envy → Sabotage',
@@ -389,8 +445,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Marina — turns water toxic',
     familiarName: 'Hyssia',
     familiarDesc: 'Many-headed basilisk-kin, each head a different toxin',
+    image: '/api/book-series/art/anchor_vexa.jpg',
+    accentHex: '#10b981',
   },
   {
+    id: 'drayce',
     rank: 3,
     name: 'Drayce',
     sinCorrupted: 'Pride → Tyranny',
@@ -398,8 +457,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Igniss — freezes fire before it catches',
     familiarName: 'Rimefang',
     familiarDesc: 'Frost wyvern cold enough to crack stone on landing',
+    image: '/api/book-series/art/anchor_drayce.jpg',
+    accentHex: '#60a5fa',
   },
   {
+    id: 'morrik',
     rank: 4,
     name: 'Morrik',
     sinCorrupted: 'Gluttony → Consumption',
@@ -407,8 +469,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Terran — eats through earth and stone',
     familiarName: 'Gorewell',
     familiarDesc: 'Bloated ooze-beast growing larger with every kill',
+    image: '/api/book-series/art/anchor_morrik.jpg',
+    accentHex: '#84cc16',
   },
   {
+    id: 'fennik',
     rank: 5,
     name: 'Fennik',
     sinCorrupted: 'Greed → Mercenary Loyalty',
@@ -416,8 +481,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Gale — grounds anything airborne',
     familiarName: 'Maulk',
     familiarDesc: 'Hulking ogre-kin bound in chains, sold to the highest bidder',
+    image: '/api/book-series/art/anchor_fennik.jpg',
+    accentHex: '#f59e0b',
   },
   {
+    id: 'corbin',
     rank: 6,
     name: 'Corbin',
     sinCorrupted: 'Sloth → Nihilism',
@@ -425,8 +493,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Solene — smothers light entirely',
     familiarName: 'Hollow',
     familiarDesc: 'Nightmare horse with no rider it hasn’t thrown',
+    image: '/api/book-series/art/anchor_corbin.jpg',
+    accentHex: '#8b5cf6',
   },
   {
+    id: 'kael',
     rank: 7,
     name: 'Kael Nyros',
     sinCorrupted: 'Lust → Obsession (pre-defection)',
@@ -434,8 +505,11 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'Mirrors the Seven’s future 7th',
     familiarName: 'Umbros',
     familiarDesc: 'Same shade-panther; loyalty transfers with Kael upon defection',
+    image: '/api/book-series/art/anchor_kael.jpg',
+    accentHex: '#6366f1',
   },
   {
+    id: 'nyx',
     rank: 8,
     name: 'Nyx',
     sinCorrupted: 'Demon-born (not human)',
@@ -443,6 +517,8 @@ export const MALAKAIS_EIGHT: SagaEightMember[] = [
     counters: 'No direct counter — summons lesser demons as shock troops',
     familiarName: 'Lesser Demon Ranks',
     familiarDesc: 'Commands disposable shock troops directly from the Time/Demon Realm',
+    image: '/api/book-series/art/anchor_nyx.jpg',
+    accentHex: '#ec4899',
   },
 ];
 

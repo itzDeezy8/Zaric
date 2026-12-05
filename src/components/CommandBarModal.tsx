@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Sparkles, Terminal, X } from 'lucide-react';
-import { RA_COMMAND_CATALOG, RaCommandCatalogItem } from '../lib/raCommands.js';
+import { matchesCommandFuzzy, RA_COMMAND_CATALOG, RaCommandCatalogItem } from '../lib/raCommands.js';
 
 interface CommandBarModalProps {
   isOpen: boolean;
@@ -28,13 +28,7 @@ export const CommandBarModal: React.FC<CommandBarModalProps> = ({
   const filtered = useMemo<RaCommandCatalogItem[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return RA_COMMAND_CATALOG.slice(0, 10);
-    return RA_COMMAND_CATALOG.filter(
-      item =>
-        item.label.toLowerCase().includes(q) ||
-        item.command.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
-    ).slice(0, 10);
+    return RA_COMMAND_CATALOG.filter(item => matchesCommandFuzzy(item, q)).slice(0, 10);
   }, [query]);
 
   if (!isOpen) return null;
@@ -60,7 +54,7 @@ export const CommandBarModal: React.FC<CommandBarModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-start justify-center p-3 sm:p-6 pt-[8vh]"
+      className="fixed inset-0 z-[100] bg-[#05050a]/90 flex items-start justify-center p-3 sm:p-6 pt-[8vh]"
     >
       <div
         onClick={e => e.stopPropagation()}
@@ -79,8 +73,8 @@ export const CommandBarModal: React.FC<CommandBarModalProps> = ({
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Command anything: 'open unreal', 'color cyan and launch windows', 'remember pin 4812'..."
-            className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
+            placeholder="Command anything: 'open world', 'color cyan', 'remember ...'..."
+            className="flex-1 bg-transparent text-base sm:text-sm text-zinc-100 placeholder-zinc-500 outline-none"
           />
           <button
             type="submit"

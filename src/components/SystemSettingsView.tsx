@@ -1,69 +1,105 @@
-import React from 'react';
-import { Cpu, Shield } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ShieldCheck, Cpu, Activity } from 'lucide-react';
 import { SecurityView } from './SecurityView.js';
 import { ModelConnections } from './ModelConnections.js';
+import { SovereignWorldDashboard } from './SovereignWorldDashboard.js';
 
-export type SystemSubTab = 'security' | 'providers';
+export type SettingsSubTab = 'security' | 'evolving' | 'providers';
+export type SystemSubTab = SettingsSubTab;
 
 interface SystemSettingsViewProps {
-  subTab: SystemSubTab;
-  onSubTabChange: (sub: SystemSubTab) => void;
-  isAdmin: boolean;
-  adminConfigured: boolean;
-  envConfigured: boolean;
+  subTab?: SettingsSubTab;
+  onSubTabChange?: (tab: SettingsSubTab) => void;
+  isAdmin?: boolean;
+  adminConfigured?: boolean;
+  envConfigured?: boolean;
   firebaseUser?: { email?: string | null; displayName?: string | null } | null;
-  onAuthChanged: () => Promise<void> | void;
-  onOpenSignInModal: () => void;
-  themeColor: string;
-  onChangeThemeColor: (hex: string) => void;
+  onAuthChanged?: () => Promise<void> | void;
+  onOpenSignInModal?: () => void;
+  themeColor?: string;
+  onChangeThemeColor?: (hex: string) => void;
 }
 
 export const SystemSettingsView: React.FC<SystemSettingsViewProps> = ({
-  subTab,
+  subTab: controlledSubTab,
   onSubTabChange,
-  isAdmin,
-  adminConfigured,
-  envConfigured,
+  isAdmin = false,
+  adminConfigured = true,
+  envConfigured = false,
   firebaseUser,
   onAuthChanged,
   onOpenSignInModal,
   themeColor,
   onChangeThemeColor,
 }) => {
+  const [internalSubTab, setInternalSubTab] = useState<SettingsSubTab>(
+    controlledSubTab && controlledSubTab !== 'security' && isAdmin ? controlledSubTab : 'security'
+  );
+
+  useEffect(() => {
+    if (controlledSubTab) {
+      setInternalSubTab(controlledSubTab !== 'security' && !isAdmin ? 'security' : controlledSubTab);
+    }
+  }, [controlledSubTab, isAdmin]);
+
+  const rawActiveSubTab = controlledSubTab || internalSubTab;
+  const activeSubTab: SettingsSubTab =
+    rawActiveSubTab !== 'security' && !isAdmin ? 'security' : rawActiveSubTab;
+
+  const setSubTab = (tab: SettingsSubTab) => {
+    if (tab !== 'security' && !isAdmin) return;
+    setInternalSubTab(tab);
+    onSubTabChange?.(tab);
+  };
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      <div className="border-b border-[#1f1f2e] bg-[#0a0a10] px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
-        <div className="inline-flex rounded-xl bg-[#07070b] border border-[#222232] p-1 gap-1">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#08080c] overflow-hidden">
+      {/* Top Bar */}
+      <div className="border-b border-[#1c1c28] bg-[#0b0b12] px-4 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <button
+          onClick={() => setSubTab('security')}
+          className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 ${
+            activeSubTab === 'security'
+              ? 'bg-amber-500 text-black font-semibold'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#14141f]'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>{isAdmin ? 'Security & Access' : 'Account, Profile & Theme'}</span>
+        </button>
+
+        {isAdmin && (
           <button
-            onClick={() => onSubTabChange('security')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
-              subTab === 'security'
+            onClick={() => setSubTab('evolving')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 ${
+              activeSubTab === 'evolving'
                 ? 'bg-amber-500 text-black font-semibold'
-                : 'text-zinc-400 hover:text-zinc-200'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#14141f]'
             }`}
           >
-            <Shield className="w-3.5 h-3.5" />
-            <span>Security, Sovereign Lock &amp; Theme</span>
+            <Activity className="w-4 h-4" />
+            <span>Virtual World &amp; Sovereignty</span>
           </button>
+        )}
+
+        {isAdmin && (
           <button
-            onClick={() => onSubTabChange('providers')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
-              subTab === 'providers'
+            onClick={() => setSubTab('providers')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 ${
+              activeSubTab === 'providers'
                 ? 'bg-amber-500 text-black font-semibold'
-                : 'text-zinc-400 hover:text-zinc-200'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#14141f]'
             }`}
           >
-            <Cpu className="w-3.5 h-3.5" />
+            <Cpu className="w-4 h-4" />
             <span>Models &amp; Keys</span>
           </button>
-        </div>
-        <span className="hidden sm:inline text-xs text-zinc-500">
-          Security controls, providers &amp; visual appearance
-        </span>
+        )}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        {subTab === 'security' ? (
+      {/* Content */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6">
+        {activeSubTab === 'security' && (
           <SecurityView
             isAdmin={isAdmin}
             adminConfigured={adminConfigured}
@@ -73,12 +109,14 @@ export const SystemSettingsView: React.FC<SystemSettingsViewProps> = ({
             onOpenSignInModal={onOpenSignInModal}
             themeColor={themeColor}
             onChangeThemeColor={onChangeThemeColor}
+            onOpenEvolvingDashboard={() => setSubTab('evolving')}
           />
-        ) : (
-          <ModelConnections
-            themeColor={themeColor}
-            onChangeThemeColor={onChangeThemeColor}
-          />
+        )}
+        {activeSubTab === 'evolving' && isAdmin && (
+          <SovereignWorldDashboard onOpenSecurityTab={() => setSubTab('security')} />
+        )}
+        {activeSubTab === 'providers' && isAdmin && (
+          <ModelConnections themeColor={themeColor} onChangeThemeColor={onChangeThemeColor} />
         )}
       </div>
     </div>

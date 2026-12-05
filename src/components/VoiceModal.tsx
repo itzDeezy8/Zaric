@@ -13,13 +13,16 @@ import {
   Square,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { ConversationSession, ProviderType } from '../types.js';
+import { ConversationSession, ProviderType, SubPersonaProfile } from '../types.js';
+import { CharacterPortrait } from './CharacterPortrait.js';
 
 interface VoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSendMessage?: (message: string) => Promise<string>;
   conversationId?: string;
+  activePersonaId?: string;
+  activePersona?: SubPersonaProfile | null;
   provider?: ProviderType;
   modelId: string;
   searchGrounding?: boolean;
@@ -82,6 +85,8 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
   onClose,
   onSendMessage,
   conversationId,
+  activePersonaId,
+  activePersona,
   provider = 'gemini',
   modelId,
   searchGrounding = true,
@@ -147,6 +152,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
   // Refs synced each render to avoid stale closures inside async callbacks
   const activeConversationIdRef = useRef<string | undefined>(conversationId);
+  const activePersonaIdRef = useRef<string | undefined>(activePersonaId);
   const onSendMessageRef = useRef(onSendMessage);
   const onConversationUpdatedRef = useRef(onConversationUpdated);
   const onExecuteActionsRef = useRef(onExecuteActions);
@@ -169,6 +175,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
   const inputEngineRef = useRef(inputEngine);
 
   activeConversationIdRef.current = conversationId;
+  activePersonaIdRef.current = activePersonaId;
   onSendMessageRef.current = onSendMessage;
   onConversationUpdatedRef.current = onConversationUpdated;
   onExecuteActionsRef.current = onExecuteActions;
@@ -541,6 +548,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
         audio: base64DataUrl,
         mimeType,
         conversationId: activeConversationIdRef.current,
+        personaId: activePersonaIdRef.current,
         provider: providerRef.current,
         modelId: modelIdRef.current,
         voiceName: voiceNameRef.current,
@@ -838,6 +846,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
       const res = await api.voiceTurn({
         text: clean,
         conversationId: activeConversationIdRef.current,
+        personaId: activePersonaIdRef.current,
         provider: providerRef.current,
         modelId: modelIdRef.current,
         voiceName: voiceNameRef.current,
@@ -943,12 +952,17 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
       {/* Top Header */}
       <div className="w-full max-w-2xl flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0">
-            <Sun className="w-4 h-4 text-amber-400" />
-          </div>
+          <CharacterPortrait
+            name={activePersona?.name || 'Zaric'}
+            src={activePersona?.image}
+            accentHex={activePersona?.accentHex || '#f59e0b'}
+            size="sm"
+            roundedClass="rounded-full"
+            className="border-amber-500/40"
+          />
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-zinc-100 truncate">
-              Ra Voice Assistant
+              {activePersona?.name ? `${activePersona.name} Voice` : 'Zaric Voice Assistant'}
             </h2>
             <p className="text-[11px] text-zinc-400 truncate">
               {useNeuralTts ? `Voice: ${voiceName}` : 'Device Voice'} ·{' '}
@@ -1181,7 +1195,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
             }`}
           />
           <div
-            className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full border-2 flex items-center justify-center transition-colors duration-200 shadow-lg ${
+            className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full border-2 flex items-center justify-center overflow-hidden transition-colors duration-200 shadow-lg ${
               isActiveMic
                 ? 'border-amber-400 bg-[#1a140a]'
                 : isSpeaking
@@ -1191,17 +1205,27 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
                 : 'border-[#2c2c3e] bg-[#11111a] hover:border-amber-500/40'
             }`}
           >
-            <Sun
-              className={`w-11 h-11 sm:w-12 sm:h-12 transition-colors duration-200 ${
-                isActiveMic
-                  ? 'text-amber-300'
-                  : isSpeaking
-                  ? 'text-emerald-300'
-                  : isProcessing
-                  ? 'text-amber-400 animate-spin'
-                  : 'text-zinc-400'
-              }`}
-            />
+            {activePersona?.image ? (
+              <img
+                src={activePersona.image}
+                alt={activePersona.name}
+                className={`w-full h-full object-cover object-top transition-opacity ${
+                  isProcessing ? 'opacity-65' : 'opacity-95'
+                }`}
+              />
+            ) : (
+              <Sun
+                className={`w-11 h-11 sm:w-12 sm:h-12 transition-colors duration-200 ${
+                  isActiveMic
+                    ? 'text-amber-300'
+                    : isSpeaking
+                    ? 'text-emerald-300'
+                    : isProcessing
+                    ? 'text-amber-400 animate-spin'
+                    : 'text-zinc-400'
+                }`}
+              />
+            )}
           </div>
         </button>
 

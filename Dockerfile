@@ -3,8 +3,8 @@ FROM node:22-slim
 WORKDIR /app
 
 # Install dependencies first for faster Docker layer caching
-COPY package.json bun.lock* package-lock.json* ./
-RUN npm install
+COPY package.json .npmrc* bun.lock* package-lock.json* ./
+RUN npm install --legacy-peer-deps --no-audit --no-fund
 
 # Copy application source and build the Vite frontend
 COPY . .

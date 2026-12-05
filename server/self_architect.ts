@@ -1,10 +1,13 @@
 import fs from 'fs';
 import path from 'path';
+import vm from 'vm';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { GoogleGenAI, ThinkingLevel, type Tool, Type } from '@google/genai';
 import { db } from './db.ts';
+import { geminiQuotaGuard } from './gemini_quota.ts';
 import { cloudDomainForge, RA_AREAS_CATALOG } from './cloud_domain_forge.ts';
+import { RaTestSuiteRunner } from './test_runner.ts';
 import type {
   AppPlatformTarget,
   ArchitectDeployResult,
@@ -13,7 +16,10 @@ import type {
   ArchitectMessage,
   ArchitectProposalBatch,
   ArchitectScope,
+  ArchitectTestVerificationAttempt,
+  ArchitectTestVerificationResult,
   ArchitectTypeCheckResult,
+  SandboxRunResult,
 } from './types.ts';
 
 const execFileAsync = promisify(execFile);
@@ -599,7 +605,10 @@ class SelfArchitectManager {
     });
 
     const startTime = Date.now();
-    const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+    const modelsToTry = geminiQuotaGuard.pickPreferredModels([
+      'gemini-3.1-flash-lite',
+      'gemini-4-hydrogen',
+    ]);
 
     // Fast conversational path: make Self-Update Forge behave just as smoothly as normal Chat
     // when the admin is greeting, asking general/life questions, brainstorming, or chatting casually.
@@ -611,7 +620,7 @@ class SelfArchitectManager {
 
     if (!wantsCodeOrBuild) {
       let conversationalReply = '';
-      let usedConvModel = 'gemini-4-hydrogen';
+      let usedConvModel = modelsToTry[0] || 'gemini-3.1-flash-lite';
       try {
         const convPrompt = [
           recentTurns ? `RECENT CONVERSATION:\n${recentTurns}\n` : '',
@@ -621,15 +630,33 @@ class SelfArchitectManager {
           .filter(Boolean)
           .join('\n');
 
-        const convRes = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: convPrompt,
-          config: {
-            systemInstruction: `You are ${identity.name}, speaking with the Owner Admin inside Zaric's Self-Update Forge. Right now they are just talking, asking a question, or brainstorming normally—respond naturally, clearly, and directly like a helpful AI chat partner. Do not pretend you edited files.`,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        });
-        conversationalReply = (convRes.text || '').trim();
+        for (const convModel of modelsToTry) {
+          try {
+            const convRes = await ai.models.generateContent({
+              model: convModel,
+              contents: convPrompt,
+              config: {
+                systemInstruction: `You are ${identity.name}, speaking with the Owner Admin inside Zaric's Self-Update Forge. Right now they are just talking, asking a question, or brainstorming normally—respond naturally, clearly, and directly like a helpful AI chat partner. Do not pretend you edited files.`,
+                thinkingConfig:
+                  convModel === 'gemini-4-hydrogen'
+                    ? { thinkingLevel: ThinkingLevel.LOW }
+                    : { thinkingLevel: ThinkingLevel.MINIMAL },
+              },
+            });
+            conversationalReply = (convRes.text || '').trim();
+            if (conversationalReply) {
+              usedConvModel = convModel;
+              break;
+            }
+          } catch (convErr: any) {
+            const q = geminiQuotaGuard.recordQuotaError(convModel, convErr);
+            if (q.isQuota) continue;
+            throw convErr;
+          }
+        }
+        if (!conversationalReply) {
+          throw new Error('Quota exhausted across conversational models');
+        }
       } catch {
         const { RaSolarCoreAdapter } = await import('./adapters/core.ts');
         const core = new RaSolarCoreAdapter();
@@ -765,10 +792,16 @@ class SelfArchitectManager {
 
       let cumulativeToolChars = 0;
       for (let round = 0; round < 4; round++) {
+        const inspectModel = geminiQuotaGuard.pickAvailableModel([
+          'gemini-3.1-flash-lite',
+          'gemini-4-hydrogen',
+        ]);
+        if (!inspectModel) break;
+
         let res: any;
         try {
           res = await ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
+            model: inspectModel,
             contents: inspectContents,
             config: {
               systemInstruction:
@@ -778,11 +811,14 @@ class SelfArchitectManager {
             },
           });
         } catch (phase1Err: any) {
+          geminiQuotaGuard.recordQuotaError(inspectModel, phase1Err);
           if (isRateLimitErr(phase1Err)) {
             break;
           }
+          const fallbackInspect = geminiQuotaGuard.pickAvailableModel(['gemini-3.1-flash-lite']);
+          if (!fallbackInspect || fallbackInspect === inspectModel) break;
           res = await ai.models.generateContent({
-            model: 'gemini-3.1-flash-lite',
+            model: fallbackInspect,
             contents: inspectContents,
             config: {
               systemInstruction:
@@ -961,6 +997,7 @@ class SelfArchitectManager {
         modelUsed = model;
         break;
       } catch (err) {
+        geminiQuotaGuard.recordQuotaError(model, err);
         lastError = err;
         if (isRateLimitErr(err)) {
           const delayMs = parseRetryDelayMs(err);
@@ -1016,6 +1053,7 @@ class SelfArchitectManager {
               modelUsed = model;
               break;
             } catch (retryErr) {
+              geminiQuotaGuard.recordQuotaError(model, retryErr);
               lastError = retryErr;
             }
           }
@@ -1024,7 +1062,14 @@ class SelfArchitectManager {
     }
 
     if (!parsedResult) {
-      throw lastError instanceof Error ? lastError : new Error('Failed to generate Ra Self-Architect response.');
+      throw new Error(
+        geminiQuotaGuard.formatReadableError(
+          lastError,
+          modelsToTry.length === 0
+            ? geminiQuotaGuard.getCooldownNotice(['gemini-3.1-flash-lite', 'gemini-4-hydrogen'])
+            : 'Failed to generate Ra Self-Architect response.'
+        )
+      );
     }
 
     const latencyMs = Date.now() - startTime;
@@ -1136,7 +1181,22 @@ class SelfArchitectManager {
     return { userMessage, raMessage, batch };
   }
 
-  public async runTypeScriptCheck(): Promise<ArchitectTypeCheckResult> {
+  private parseTypeScriptDiagnosticLines(output: string): Array<{ file: string; line: string }> {
+    const rows: Array<{ file: string; line: string }> = [];
+    for (const rawLine of output.split('\n')) {
+      const trimmed = rawLine.trim();
+      const match = /^([^\s(]+)\(\d+,\d+\):\s+error\s+TS\d+:/.exec(trimmed);
+      if (match) {
+        rows.push({ file: match[1].replace(/\\/g, '/'), line: trimmed });
+      }
+    }
+    return rows;
+  }
+
+  public async runTypeScriptCheck(
+    targetFiles?: string[],
+    baselineDiagnostics?: Set<string>
+  ): Promise<ArchitectTypeCheckResult> {
     const start = Date.now();
     const tscBin = path.resolve(PROJECT_ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
     if (!fs.existsSync(tscBin)) {
@@ -1160,12 +1220,108 @@ class SelfArchitectManager {
       };
     } catch (err: any) {
       const combined = [err?.stdout, err?.stderr, err?.message].filter(Boolean).join('\n').trim();
+      const diagnostics = this.parseTypeScriptDiagnosticLines(combined);
+
+      if (targetFiles && targetFiles.length > 0 && diagnostics.length > 0) {
+        const targetSet = new Set(targetFiles.map(f => f.replace(/\\/g, '/')));
+        const relevant = diagnostics.filter(d => {
+          if (targetSet.has(d.file)) return true;
+          if (baselineDiagnostics && !baselineDiagnostics.has(d.line)) return true;
+          return false;
+        });
+
+        if (relevant.length === 0 && baselineDiagnostics) {
+          return {
+            passed: true,
+            output: `TypeScript verified 0 errors in edited files (${diagnostics.length} unrelated pre-existing diagnostic(s) outside edited scope).`,
+            durationMs: Date.now() - start,
+          };
+        }
+
+        const relevantText = (relevant.length > 0 ? relevant : diagnostics).map(d => d.line).join('\n');
+        return {
+          passed: false,
+          output: relevantText.slice(0, 4000) || combined.slice(0, 4000),
+          durationMs: Date.now() - start,
+        };
+      }
+
       return {
         passed: false,
         output: combined.slice(0, 4000) || 'TypeScript verification failed.',
         durationMs: Date.now() - start,
       };
     }
+  }
+
+  public async runAutomatedTestSuite(
+    scope: ArchitectScope = 'app_source',
+    projectId?: string
+  ): Promise<{
+    passed: boolean;
+    passedCount: number;
+    totalTests: number;
+    failedCount: number;
+    summary: string;
+    durationMs: number;
+  }> {
+    const start = Date.now();
+    if (scope === 'app_source') {
+      const suite = await RaTestSuiteRunner.runAllTests();
+      const failedItems = suite.results.filter(r => !r.passed);
+      const failureLines = failedItems
+        .map(r => `Test #${r.testNumber} (${r.name}): ${r.error || r.assertionDetails}`)
+        .join('\n');
+      return {
+        passed: suite.failedCount === 0,
+        passedCount: suite.passedCount,
+        totalTests: suite.totalTests,
+        failedCount: suite.failedCount,
+        summary:
+          suite.failedCount === 0
+            ? `All ${suite.passedCount}/${suite.totalTests} automated system tests passed.`
+            : `${suite.failedCount}/${suite.totalTests} test(s) failed:\n${failureLines}`,
+        durationMs: Date.now() - start,
+      };
+    }
+
+    // Sandbox verification: parse JS syntax, JSON validity, and HTML root structure across project files
+    const sandboxFiles = this.listEditableFiles('sandbox', projectId);
+    const failures: string[] = [];
+    let checked = 0;
+    for (const file of sandboxFiles) {
+      const ext = path.extname(file.path).toLowerCase();
+      if (!['.js', '.mjs', '.json', '.html', '.htm'].includes(ext)) continue;
+      checked++;
+      try {
+        const { content } = this.readEditableFile('sandbox', file.path, projectId);
+        if (ext === '.js' || ext === '.mjs') {
+          new vm.Script(content, { filename: file.path });
+        } else if (ext === '.json') {
+          JSON.parse(content);
+        } else if (ext === '.html' || ext === '.htm') {
+          if (!content.trim()) {
+            throw new Error('HTML file is empty.');
+          }
+        }
+      } catch (err: any) {
+        failures.push(`${file.path}: ${err?.message || 'Syntax validation failed'}`);
+      }
+    }
+
+    const total = Math.max(checked, 1);
+    const failedCount = failures.length;
+    return {
+      passed: failedCount === 0,
+      passedCount: Math.max(0, total - failedCount),
+      totalTests: total,
+      failedCount,
+      summary:
+        failedCount === 0
+          ? `Sandbox verification passed across ${checked} file(s).`
+          : `Sandbox verification failed:\n${failures.join('\n')}`,
+      durationMs: Date.now() - start,
+    };
   }
 
   public async runViteBuild(): Promise<{ passed: boolean; output: string; durationMs: number }> {
@@ -1291,21 +1447,45 @@ class SelfArchitectManager {
     }
   }
 
-  public async applyBatch(batchId: string): Promise<{
+  public async applyBatch(
+    batchId: string,
+    options?: {
+      verifyTests?: boolean;
+      includeBuildCheck?: boolean;
+      baselineDiagnostics?: Set<string>;
+    }
+  ): Promise<{
     success: boolean;
     autoReverted: boolean;
     batch: ArchitectProposalBatch;
     typeCheckResult?: ArchitectTypeCheckResult;
+    testVerification?: ArchitectTestVerificationResult;
   }> {
     const batch = this.state.batches.find(b => b.id === batchId);
     if (!batch) {
       throw new Error('Update batch not found.');
     }
     if (batch.status === 'applied') {
-      return { success: true, autoReverted: false, batch, typeCheckResult: batch.typeCheckResult };
+      return {
+        success: true,
+        autoReverted: false,
+        batch,
+        typeCheckResult: batch.typeCheckResult,
+        testVerification: batch.testVerification,
+      };
     }
     if (batch.edits.length === 0) {
       throw new Error('This batch has no file edits to apply.');
+    }
+
+    const verifyStart = Date.now();
+    const targetFiles = batch.edits.map(e => e.filePath);
+    let baselineSet = options?.baselineDiagnostics;
+    if (batch.scope === 'app_source' && !baselineSet) {
+      const preCheck = await this.runTypeScriptCheck();
+      baselineSet = new Set(
+        this.parseTypeScriptDiagnosticLines(preCheck.output).map(d => d.line)
+      );
     }
 
     // 1. Validate every path & capture backup snapshot
@@ -1328,7 +1508,7 @@ class SelfArchitectManager {
     const backupFile = path.resolve(BACKUPS_DIR, `${batch.id}.json`);
     fs.writeFileSync(backupFile, JSON.stringify(manifest, null, 2), 'utf-8');
 
-    // 2. Write proposed files
+    // 2. Write proposed files temporarily so verification runs against real candidate code
     let touchesClient = false;
     let touchesServer = false;
 
@@ -1343,14 +1523,39 @@ class SelfArchitectManager {
       if (normalizedPath.startsWith('server/')) touchesServer = true;
     }
 
-    // 3. If app_source, run tsc --noEmit and auto-revert on compiler error
+    // 3. Verify TypeScript, Automated Tests, and optional Vite Build BEFORE finalizing
+    let typeCheck: ArchitectTypeCheckResult = {
+      passed: true,
+      output: 'Sandbox scope check',
+      durationMs: 0,
+    };
+
     if (batch.scope === 'app_source') {
-      const typeCheck = await this.runTypeScriptCheck();
+      typeCheck = await this.runTypeScriptCheck(targetFiles, baselineSet);
       batch.typeCheckResult = typeCheck;
 
       if (!typeCheck.passed) {
         this.restoreBackupManifest(manifest);
         batch.status = 'failed_check';
+        const verification: ArchitectTestVerificationResult = {
+          passed: false,
+          attempts: 1,
+          maxAttempts: 1,
+          typeCheck,
+          history: [
+            {
+              attempt: 1,
+              batchId: batch.id,
+              passed: false,
+              stage: 'typecheck',
+              summary: typeCheck.output,
+              durationMs: Date.now() - verifyStart,
+            },
+          ],
+          durationMs: Date.now() - verifyStart,
+          message: 'TypeScript check failed; candidate edits were reverted before live commit.',
+        };
+        batch.testVerification = verification;
         this.saveState();
         db.logAudit(
           'workspace_action',
@@ -1364,20 +1569,141 @@ class SelfArchitectManager {
           autoReverted: true,
           batch,
           typeCheckResult: typeCheck,
+          testVerification: verification,
         };
       }
     }
+
+    let testSuiteResult: ArchitectTestVerificationResult['testSuite'] | undefined;
+    if (options?.verifyTests !== false) {
+      testSuiteResult = await this.runAutomatedTestSuite(batch.scope, batch.projectId);
+      if (!testSuiteResult.passed) {
+        this.restoreBackupManifest(manifest);
+        batch.status = 'failed_check';
+        batch.typeCheckResult = {
+          passed: false,
+          output: testSuiteResult.summary,
+          durationMs: testSuiteResult.durationMs,
+        };
+        const verification: ArchitectTestVerificationResult = {
+          passed: false,
+          attempts: 1,
+          maxAttempts: 1,
+          typeCheck,
+          testSuite: testSuiteResult,
+          history: [
+            {
+              attempt: 1,
+              batchId: batch.id,
+              passed: false,
+              stage: 'tests',
+              summary: testSuiteResult.summary,
+              durationMs: Date.now() - verifyStart,
+            },
+          ],
+          durationMs: Date.now() - verifyStart,
+          message: 'Automated test suite failed; candidate edits were reverted before live commit.',
+        };
+        batch.testVerification = verification;
+        this.saveState();
+        db.logAudit(
+          'workspace_action',
+          'SELF_ARCHITECT_TEST_REVERT',
+          `Auto-reverted batch ${batch.id} after automated test suite failed.`,
+          false,
+          'owner'
+        );
+        return {
+          success: false,
+          autoReverted: true,
+          batch,
+          typeCheckResult: batch.typeCheckResult,
+          testVerification: verification,
+        };
+      }
+    }
+
+    let viteBuildResult: ArchitectTestVerificationResult['viteBuild'] | undefined;
+    if (batch.scope === 'app_source' && options?.includeBuildCheck && touchesClient) {
+      viteBuildResult = await this.runViteBuild();
+      if (!viteBuildResult.passed) {
+        this.restoreBackupManifest(manifest);
+        batch.status = 'failed_check';
+        batch.typeCheckResult = {
+          passed: false,
+          output: viteBuildResult.output,
+          durationMs: viteBuildResult.durationMs,
+        };
+        const verification: ArchitectTestVerificationResult = {
+          passed: false,
+          attempts: 1,
+          maxAttempts: 1,
+          typeCheck,
+          testSuite: testSuiteResult,
+          viteBuild: viteBuildResult,
+          history: [
+            {
+              attempt: 1,
+              batchId: batch.id,
+              passed: false,
+              stage: 'build',
+              summary: viteBuildResult.output,
+              durationMs: Date.now() - verifyStart,
+            },
+          ],
+          durationMs: Date.now() - verifyStart,
+          message: 'Production bundle build failed; candidate edits were reverted before live commit.',
+        };
+        batch.testVerification = verification;
+        this.saveState();
+        return {
+          success: false,
+          autoReverted: true,
+          batch,
+          typeCheckResult: batch.typeCheckResult,
+          testVerification: verification,
+        };
+      }
+    }
+
+    const passedVerification: ArchitectTestVerificationResult = {
+      passed: true,
+      attempts: 1,
+      maxAttempts: 1,
+      typeCheck,
+      testSuite: testSuiteResult,
+      viteBuild: viteBuildResult,
+      history: [
+        {
+          attempt: 1,
+          batchId: batch.id,
+          passed: true,
+          stage: 'passed',
+          summary: [
+            typeCheck.passed ? 'TypeScript PASS' : '',
+            testSuiteResult ? `Tests ${testSuiteResult.passedCount}/${testSuiteResult.totalTests} PASS` : '',
+            viteBuildResult ? 'Vite Build PASS' : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          durationMs: Date.now() - verifyStart,
+        },
+      ],
+      durationMs: Date.now() - verifyStart,
+      message: 'All verification checks passed cleanly before update commit.',
+    };
 
     batch.status = 'applied';
     batch.appliedAt = new Date().toISOString();
     batch.clientUpdated = touchesClient;
     batch.requiresServerRestart = touchesServer;
+    batch.testVerification = passedVerification;
     this.saveState();
 
     db.logAudit(
       'workspace_action',
       'SELF_ARCHITECT_APPLIED',
-      `Applied ${batch.edits.length} self-update file(s) (${batch.scope}): ${batch.edits.map(e => e.filePath).join(', ')}`,
+      `Applied ${batch.edits.length} verified self-update file(s) (${batch.scope}): ${batch.edits.map(e => e.filePath).join(', ')}`,
       true,
       'owner'
     );
@@ -1387,6 +1713,190 @@ class SelfArchitectManager {
       autoReverted: false,
       batch,
       typeCheckResult: batch.typeCheckResult,
+      testVerification: passedVerification,
+    };
+  }
+
+  public async applyAndTestUntilWorking(params: {
+    batchId?: string;
+    prompt?: string;
+    scope?: ArchitectScope;
+    projectId?: string;
+    appTarget?: AppPlatformTarget;
+    pinnedFiles?: string[];
+    maxAttempts?: number;
+    includeBuildCheck?: boolean;
+  }): Promise<{
+    success: boolean;
+    autoReverted: boolean;
+    batch: ArchitectProposalBatch | null;
+    userMessage?: ArchitectMessage;
+    raMessage?: ArchitectMessage;
+    testVerification: ArchitectTestVerificationResult;
+  }> {
+    const loopStart = Date.now();
+    const maxAttempts = Math.min(Math.max(Number(params.maxAttempts || 4), 1), 5);
+    const history: ArchitectTestVerificationAttempt[] = [];
+    let currentBatch: ArchitectProposalBatch | null = null;
+    let firstUserMessage: ArchitectMessage | undefined;
+    let latestRaMessage: ArchitectMessage | undefined;
+    let baselineDiagnostics: Set<string> | undefined;
+
+    if (params.batchId) {
+      currentBatch = this.state.batches.find(b => b.id === params.batchId) || null;
+      if (!currentBatch) {
+        throw new Error('Update batch not found.');
+      }
+    } else if (params.prompt && params.prompt.trim()) {
+      const initialProposal = await this.converseAndPropose({
+        prompt: params.prompt,
+        scope: params.scope === 'sandbox' ? 'sandbox' : 'app_source',
+        projectId: params.projectId,
+        appTarget: params.appTarget,
+        pinnedFiles: params.pinnedFiles,
+      });
+      firstUserMessage = initialProposal.userMessage;
+      latestRaMessage = initialProposal.raMessage;
+      currentBatch = initialProposal.batch;
+    } else {
+      throw new Error('Either batchId or prompt is required for test-before-update verification.');
+    }
+
+    if (!currentBatch || currentBatch.edits.length === 0) {
+      const noEditCheck: ArchitectTestVerificationResult = {
+        passed: true,
+        attempts: 0,
+        maxAttempts,
+        typeCheck: { passed: true, output: 'No file edits needed.', durationMs: 0 },
+        history: [],
+        durationMs: Date.now() - loopStart,
+        message: 'No code edits were proposed.',
+      };
+      return {
+        success: true,
+        autoReverted: false,
+        batch: currentBatch,
+        userMessage: firstUserMessage,
+        raMessage: latestRaMessage,
+        testVerification: noEditCheck,
+      };
+    }
+
+    if (currentBatch.scope === 'app_source') {
+      const preCheck = await this.runTypeScriptCheck();
+      baselineDiagnostics = new Set(
+        this.parseTypeScriptDiagnosticLines(preCheck.output).map(d => d.line)
+      );
+    }
+
+    let lastVerification: ArchitectTestVerificationResult | undefined;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (!currentBatch || currentBatch.edits.length === 0) break;
+
+      const attemptResult = await this.applyBatch(currentBatch.id, {
+        verifyTests: true,
+        includeBuildCheck: params.includeBuildCheck !== false,
+        baselineDiagnostics,
+      });
+
+      const attemptEntry = attemptResult.testVerification?.history?.[0] || {
+        attempt,
+        batchId: currentBatch.id,
+        passed: attemptResult.success,
+        stage: attemptResult.success ? ('passed' as const) : ('typecheck' as const),
+        summary: attemptResult.typeCheckResult?.output || 'Verification step finished',
+        durationMs: 0,
+      };
+      history.push({ ...attemptEntry, attempt });
+
+      if (attemptResult.success && !attemptResult.autoReverted) {
+        const finalVerification: ArchitectTestVerificationResult = {
+          passed: true,
+          attempts: attempt,
+          maxAttempts,
+          typeCheck: attemptResult.testVerification?.typeCheck || {
+            passed: true,
+            output: 'TypeScript check passed.',
+            durationMs: 0,
+          },
+          testSuite: attemptResult.testVerification?.testSuite,
+          viteBuild: attemptResult.testVerification?.viteBuild,
+          history,
+          durationMs: Date.now() - loopStart,
+          message:
+            attempt === 1
+              ? `Tests passed on attempt 1/${maxAttempts} — live code updated cleanly.`
+              : `Auto-repaired and passed all tests on attempt ${attempt}/${maxAttempts} — live code updated cleanly.`,
+        };
+        attemptResult.batch.testVerification = finalVerification;
+        this.saveState();
+        return {
+          success: true,
+          autoReverted: false,
+          batch: attemptResult.batch,
+          userMessage: firstUserMessage,
+          raMessage: latestRaMessage,
+          testVerification: finalVerification,
+        };
+      }
+
+      lastVerification = attemptResult.testVerification;
+
+      if (attempt < maxAttempts) {
+        try {
+          const repaired = await this.autoFixBatch(currentBatch.id, {
+            failureReason: attemptEntry.summary,
+            attemptNumber: attempt + 1,
+            maxAttempts,
+          });
+          latestRaMessage = repaired.raMessage;
+          if (repaired.batch && repaired.batch.edits.length > 0) {
+            currentBatch = repaired.batch;
+            continue;
+          }
+        } catch (err: any) {
+          history.push({
+            attempt: attempt + 1,
+            batchId: currentBatch.id,
+            passed: false,
+            stage: 'typecheck',
+            summary: `Auto-repair stopped: ${err?.message || 'Unknown error'}`,
+            durationMs: 0,
+          });
+          break;
+        }
+      }
+      break;
+    }
+
+    const failedFinal: ArchitectTestVerificationResult = {
+      passed: false,
+      attempts: history.length,
+      maxAttempts,
+      typeCheck: lastVerification?.typeCheck || {
+        passed: false,
+        output: 'Verification checks did not pass.',
+        durationMs: 0,
+      },
+      testSuite: lastVerification?.testSuite,
+      viteBuild: lastVerification?.viteBuild,
+      history,
+      durationMs: Date.now() - loopStart,
+      message: `Stopped after ${history.length} test attempt(s); previous working app code remains safely intact.`,
+    };
+    if (currentBatch) {
+      currentBatch.testVerification = failedFinal;
+      this.saveState();
+    }
+
+    return {
+      success: false,
+      autoReverted: true,
+      batch: currentBatch,
+      userMessage: firstUserMessage,
+      raMessage: latestRaMessage,
+      testVerification: failedFinal,
     };
   }
 
@@ -1419,6 +1929,66 @@ class SelfArchitectManager {
     return batch;
   }
 
+  public async revertToLastStable(params?: {
+    scope?: ArchitectScope;
+    projectId?: string;
+  }): Promise<{
+    success: boolean;
+    batch: ArchitectProposalBatch;
+    restoredFiles: string[];
+    typeCheckResult: ArchitectTypeCheckResult;
+    message: string;
+  }> {
+    const scopeFilter = params?.scope;
+    const projectFilter = params?.projectId;
+    const candidates = [...this.state.batches].reverse().filter(b => {
+      if (b.status !== 'applied') return false;
+      if (scopeFilter && b.scope !== scopeFilter) return false;
+      if (scopeFilter === 'sandbox' && projectFilter && b.projectId !== projectFilter) return false;
+      const backupFile = path.resolve(BACKUPS_DIR, `${b.id}.json`);
+      return fs.existsSync(backupFile);
+    });
+
+    const target = candidates[0];
+    if (!target) {
+      throw new Error('No previous verified stable update backup was found to revert.');
+    }
+
+    const backupFile = path.resolve(BACKUPS_DIR, `${target.id}.json`);
+    const manifest = JSON.parse(fs.readFileSync(backupFile, 'utf-8')) as BackupSnapshotManifest;
+    this.restoreBackupManifest(manifest);
+
+    target.status = 'rolled_back';
+    target.rolledBackAt = new Date().toISOString();
+    this.saveState();
+
+    const restoredFiles = manifest.entries.map(e => e.filePath);
+    const typeCheckResult: ArchitectTypeCheckResult =
+      target.scope === 'app_source'
+        ? await this.runTypeScriptCheck(restoredFiles)
+        : {
+            passed: true,
+            output: `Restored ${restoredFiles.length} sandbox file(s) to previous stable state.`,
+            durationMs: 0,
+          };
+
+    db.logAudit(
+      'workspace_action',
+      'SELF_ARCHITECT_REVERT_LAST_STABLE',
+      `Reverted unstable batch ${target.id} back to last stable verified state (${restoredFiles.join(', ')})`,
+      true,
+      'owner'
+    );
+
+    return {
+      success: true,
+      batch: target,
+      restoredFiles,
+      typeCheckResult,
+      message: `Reverted "${target.planSummary || target.id}" (${restoredFiles.length} file(s)) back to the previously verified stable state.`,
+    };
+  }
+
   public rejectBatch(batchId: string): ArchitectProposalBatch {
     const batch = this.state.batches.find(b => b.id === batchId);
     if (!batch) {
@@ -1436,7 +2006,10 @@ class SelfArchitectManager {
     return batch;
   }
 
-  public async autoFixBatch(batchId: string): Promise<{
+  public async autoFixBatch(
+    batchId: string,
+    context?: { failureReason?: string; attemptNumber?: number; maxAttempts?: number }
+  ): Promise<{
     userMessage: ArchitectMessage;
     raMessage: ArchitectMessage;
     batch: ArchitectProposalBatch | null;
@@ -1445,16 +2018,24 @@ class SelfArchitectManager {
     if (!failed) {
       throw new Error('Batch not found.');
     }
-    const errText = failed.typeCheckResult?.output || 'TypeScript check failed.';
+    const errText =
+      context?.failureReason ||
+      failed.typeCheckResult?.output ||
+      'TypeScript or automated test verification failed.';
     const attemptedSummary = failed.edits
       .map(e => `${e.filePath}:\n\`\`\`\n${e.proposedContent.slice(0, 6000)}\n\`\`\``)
       .join('\n\n');
 
+    const attemptLabel =
+      context?.attemptNumber && context?.maxAttempts
+        ? ` (Automated Test-Until-Working Repair Attempt ${context.attemptNumber}/${context.maxAttempts})`
+        : '';
+
     const fixPrompt = [
-      `Fix the TypeScript compiler errors from the previous update attempt for: "${failed.userPrompt}".`,
-      `TYPECHECK ERRORS:\n${errText}`,
+      `Fix ALL TypeScript, build, and automated test errors from the previous update attempt${attemptLabel} for: "${failed.userPrompt}".`,
+      `VERIFICATION / TEST ERRORS:\n${errText}`,
       `PREVIOUS ATTEMPTED CODE:\n${attemptedSummary}`,
-      'Produce clean, fully valid TypeScript/TSX replacements so `tsc --noEmit` passes with zero errors.',
+      'Produce clean, fully valid TypeScript/TSX replacements so `tsc --noEmit`, automated tests, and production Vite build pass with zero errors.',
     ].join('\n\n');
 
     return this.converseAndPropose({
@@ -1468,6 +2049,134 @@ class SelfArchitectManager {
 
   public exportSandboxZip(projectId?: string): { buffer: Buffer; fileCount: number; fileName: string } {
     return cloudDomainForge.exportProjectZip(projectId);
+  }
+
+  public writeSandboxFile(params: {
+    projectId?: string;
+    filePath: string;
+    content: string;
+  }): { path: string; bytes: number } {
+    const cleanPath = String(params.filePath || '').trim() || 'sandbox_test.js';
+    const { normalizedPath, fullPath } = this.validateTargetPath('sandbox', cleanPath, params.projectId);
+    const content = typeof params.content === 'string' ? params.content : '';
+    if (content.length > 512_000) {
+      throw new Error('Sandbox file exceeds 512 KB limit.');
+    }
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, content, 'utf8');
+    db.logAudit('workspace_action', 'ARCHITECT_SANDBOX_WRITE', `Wrote sandbox file ${normalizedPath}`, true, 'owner');
+    return { path: normalizedPath, bytes: Buffer.byteLength(content, 'utf8') };
+  }
+
+  public runSandboxCode(params: {
+    projectId?: string;
+    filePath?: string;
+    code?: string;
+    language?: 'js' | 'html';
+  }): SandboxRunResult {
+    const started = Date.now();
+    const targetPath = String(params.filePath || '').trim() || (params.language === 'html' ? 'sandbox.html' : 'sandbox_test.js');
+    const inferredLang: 'js' | 'html' =
+      params.language === 'html' || targetPath.toLowerCase().endsWith('.html') || targetPath.toLowerCase().endsWith('.htm')
+        ? 'html'
+        : 'js';
+
+    let sourceCode = typeof params.code === 'string' ? params.code : '';
+    if (!sourceCode && params.filePath) {
+      const readRes = this.readEditableFile('sandbox', targetPath, params.projectId);
+      sourceCode = readRes.content;
+    }
+
+    if (inferredLang === 'html') {
+      return {
+        language: 'html',
+        filePath: targetPath,
+        ok: true,
+        durationMs: Date.now() - started,
+        stdout: 'Rendered HTML preview in isolated sandbox iframe.',
+        stderr: '',
+        htmlPreview: sourceCode,
+        executedAt: new Date().toISOString(),
+      };
+    }
+
+    const logs: string[] = [];
+    const errs: string[] = [];
+    const formatArg = (a: unknown): string => {
+      if (typeof a === 'string') return a;
+      try {
+        return JSON.stringify(a);
+      } catch {
+        return String(a);
+      }
+    };
+
+    const sandboxConsole = {
+      log: (...args: unknown[]) => logs.push(args.map(formatArg).join(' ')),
+      info: (...args: unknown[]) => logs.push(args.map(formatArg).join(' ')),
+      warn: (...args: unknown[]) => errs.push(`[warn] ${args.map(formatArg).join(' ')}`),
+      error: (...args: unknown[]) => errs.push(`[error] ${args.map(formatArg).join(' ')}`),
+    };
+
+    const safeGlobal: Record<string, unknown> = {
+      console: sandboxConsole,
+      Math,
+      Date,
+      JSON,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+      Map,
+      Set,
+      Promise,
+      RegExp,
+      Error,
+      parseInt,
+      parseFloat,
+      isNaN,
+      isFinite,
+    };
+
+    try {
+      const context = vm.createContext(safeGlobal);
+      const script = new vm.Script(sourceCode, { filename: targetPath });
+      const rawReturn = script.runInContext(context, { timeout: 3000 });
+      const returnPreview =
+        rawReturn === undefined
+          ? undefined
+          : typeof rawReturn === 'string'
+          ? rawReturn.slice(0, 2000)
+          : (() => {
+              try {
+                return JSON.stringify(rawReturn, null, 2).slice(0, 2000);
+              } catch {
+                return String(rawReturn).slice(0, 2000);
+              }
+            })();
+
+      return {
+        language: 'js',
+        filePath: targetPath,
+        ok: true,
+        durationMs: Date.now() - started,
+        stdout: logs.join('\n').slice(0, 32768),
+        stderr: errs.join('\n').slice(0, 16384),
+        returnValuePreview: returnPreview,
+        executedAt: new Date().toISOString(),
+      };
+    } catch (err: any) {
+      return {
+        language: 'js',
+        filePath: targetPath,
+        ok: false,
+        durationMs: Date.now() - started,
+        stdout: logs.join('\n').slice(0, 32768),
+        stderr: [errs.join('\n'), err?.stack || err?.message || String(err)].filter(Boolean).join('\n').slice(0, 16384),
+        executedAt: new Date().toISOString(),
+      };
+    }
   }
 }
 

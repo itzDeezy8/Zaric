@@ -19,6 +19,13 @@ import { RaTestSuiteRunner } from './server/test_runner.ts';
 import { shouldPerformWebSearch } from './server/adapters/searchIntent.ts';
 import { CreativeWritingEngine } from './server/creative.ts';
 import { scheduleAutoLearnFromTurn } from './server/learner.ts';
+import { geminiQuotaGuard } from './server/gemini_quota.ts';
+import {
+  analyzeDocumentWithGemini,
+  mapGeminiErrorStatus,
+  type DocumentAnalysisMode,
+  type DocumentQaTurn,
+} from './server/docs_analyzer.ts';
 import {
   buildMultiEngineKits,
   buildUnityScripts,
@@ -63,6 +70,8 @@ import {
 import { zaricBrain } from './server/brain.ts';
 import { buildGamePcExportPayload } from './server/personas.ts';
 import { fatherLink } from './server/father_link.ts';
+import { updateBridge } from './server/update_bridge.ts';
+import { evolvingWorld } from './server/evolving_world.ts';
 import { bookSeries, BOOK_ART_DIR } from './server/book_series.ts';
 import { verifyFirebaseIdToken } from './server/firebase_admin.ts';
 import {
@@ -85,6 +94,7 @@ import {
 import type {
   AppPlatformTarget,
   BookUniverseCategory,
+  BrainRegionId,
   BrainStudyDomainId,
   BrainTrainingFocus,
   CloudProviderTarget,
@@ -98,6 +108,26 @@ import type {
   WorldDomainTag,
   WorldEntityKind,
 } from './server/types.ts';
+import { requireAuth as requireFirebaseAuth, type AuthRequest } from './src/middleware/auth.ts';
+import {
+  getOrCreateUser,
+  getUserCharacterPresets,
+  upsertUserCharacterPreset,
+  getUserCognitiveLogs,
+  recordUserCognitiveLog,
+} from './src/db/users.ts';
+import {
+  ALLOWED_COBUILD_KINDS,
+  raWorldBridge,
+  type RaCoBuildKind,
+} from './server/ra_world_bridge.ts';
+import {
+  getLiveLibraryCatalog,
+  renderStandaloneLibraryHtml,
+} from './server/library_site.ts';
+import { privacyGuardian } from './server/privacy_guardian.ts';
+import { personaAutonomy } from './server/persona_autonomy.ts';
+import { raPyramid } from './server/ra_pyramid.ts';
 
 dotenv.config();
 
@@ -237,9 +267,60 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
   }
 });
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Raw-body Real-Time Update Bridge webhook must precede express.json() so HMAC-SHA256 matches exact bytes
+app.post('/api/bridge/apply-update', express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
+  if (!ensureExternalConduitUnlocked(res)) return;
+  const currentStatus = updateBridge.getStatus();
+  if (currentStatus.sandboxMode === 'workspace_code' && !ensureSourceEditsUnlocked(res)) return;
+
+  const outcome = await updateBridge.handleIncomingWebhook(req.body, req.headers);
+  res.status(outcome.httpStatus).json(outcome.body);
+  if (outcome.requiresRestart) {
+    setTimeout(() => {
+      triggerCleanServerRestart().catch(() => {});
+    }, 350);
+  }
+  return;
+});
+
+// Signed peer heartbeat & cross-app update-request handlers (raw body for HMAC verification)
+app.post('/api/bridge/heartbeat', express.raw({ type: 'application/json', limit: '512kb' }), (req, res) => {
+  if (!ensureExternalConduitUnlocked(res)) return;
+  const rawBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+  const auth = updateBridge.verifyPeerRequestAuth(rawBuf, req.headers);
+  if (!auth.ok) {
+    return res.status(auth.status).json({ error: auth.error });
+  }
+  let parsed: any = {};
+  try {
+    parsed = JSON.parse(rawBuf.toString('utf8') || '{}');
+  } catch {
+    return res.status(400).json({ error: 'Malformed JSON body.' });
+  }
+  return res.json(evolvingWorld.recordPeerHeartbeatInbound(parsed));
+});
+
+app.post('/api/bridge/request-update', express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
+  if (!ensureExternalConduitUnlocked(res)) return;
+  const rawBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+  const auth = updateBridge.verifyPeerRequestAuth(rawBuf, req.headers);
+  if (!auth.ok) {
+    return res.status(auth.status).json({ error: auth.error });
+  }
+  let parsed: any = {};
+  try {
+    parsed = JSON.parse(rawBuf.toString('utf8') || '{}');
+  } catch {
+    return res.status(400).json({ error: 'Malformed JSON body.' });
+  }
+  const outcome = await evolvingWorld.handleInboundPeerUpdateRequest(parsed);
+  return res.status(outcome.ok ? 200 : 422).json({ success: outcome.ok, ...outcome });
+});
+
+app.use(express.json({ limit: '65mb' }));
+app.use(express.urlencoded({ extended: true, limit: '65mb' }));
 app.use(express.text({ type: 'text/plain', limit: '2mb' }));
+app.use(privacyGuardian.middleware());
 
 // CORS: never emit wildcard Allow-Origin on authenticated/admin routes;
 // keep public external engine bridge & MCP routes accessible for game engines.
@@ -271,6 +352,7 @@ app.use((req, res, next) => {
   if (
     req.method !== 'GET' ||
     req.path.startsWith('/api/') ||
+    req.path.startsWith('/library-site') ||
     req.path.startsWith('/d/') ||
     req.path.startsWith('/preview/') ||
     req.path.startsWith('/mcp')
@@ -307,6 +389,10 @@ const OWNER_SESSION_COOKIE_NAME = 'zaric_owner_session';
 const ownerProfileTickets = new Map<
   string,
   { deviceLabel: string; serverUrl: string; expiresAt: number }
+>();
+const phoneProfileCodeTickets = new Map<
+  string,
+  { deviceLabel: string; serverUrl: string; includeData: boolean; expiresAt: number }
 >();
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -1000,6 +1086,104 @@ app.get('/api/sovereign/export-bundle', requireMainAdmin, (req, res) => {
 });
 
 // ----------------------------------------------------
+// 1A-2. PRIVACY GUARDIAN, LEAK SCANNER & WIREGUARD VPN
+// ----------------------------------------------------
+app.get('/api/privacy/guardian-status', (_req, res) => {
+  res.json({ success: true, report: privacyGuardian.getReport() });
+});
+
+app.post('/api/privacy/scan-leaks', requireMainAdmin, (_req, res) => {
+  try {
+    const report = privacyGuardian.scanWorkspaceForLeaksAndRisks();
+    return res.json({ success: true, report });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Privacy leak scan failed.' });
+  }
+});
+
+app.post('/api/privacy/wireguard-generate', requireMainAdmin, async (req, res) => {
+  try {
+    const { dnsProvider, fullTunnelKillSwitch, endpointHost, serverPublicKey, clientAddressSuffix } =
+      req.body || {};
+    const config = await privacyGuardian.generateWireGuardProfile({
+      dnsProvider,
+      fullTunnelKillSwitch,
+      endpointHost,
+      serverPublicKey,
+      clientAddressSuffix,
+    });
+    return res.json({ success: true, config });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Could not generate WireGuard profile.' });
+  }
+});
+
+// ----------------------------------------------------
+// 1A-3. RA 5-LAYER PYRAMID MIND (FOUNDATION -> CAPSTONE)
+// ----------------------------------------------------
+app.get('/api/ra-pyramid/state', (_req, res) => {
+  res.json({ success: true, state: raPyramid.getState() });
+});
+
+app.post('/api/ra-pyramid/ask', async (req, res) => {
+  const creditCheck = await enforceAiCredits(req, res, 'chat', 'RA Pyramid Mind Ascent');
+  if (!creditCheck.ok) return;
+  try {
+    const { question, verifyWithWeb = true } = req.body || {};
+    if (typeof question !== 'string' || !question.trim()) {
+      return res.status(400).json({ error: 'Question cannot be empty.' });
+    }
+    const result = await raPyramid.ra(question, { verifyWithWeb: Boolean(verifyWithWeb) });
+    return res.json({ success: true, result, state: raPyramid.getState() });
+  } catch (err: any) {
+    const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
+    return res.status(status).json({
+      error: geminiQuotaGuard.formatReadableError(err, 'RA Pyramid ascent failed.'),
+    });
+  }
+});
+
+app.post('/api/ra-pyramid/memory', requireMainAdmin, (req, res) => {
+  try {
+    const { title, content } = req.body || {};
+    if (typeof content !== 'string' || !content.trim()) {
+      return res.status(400).json({ error: 'Memory content is required.' });
+    }
+    const entry = raPyramid.addMemory(String(title || 'Memory Note'), content);
+    return res.json({ success: true, entry, state: raPyramid.getState() });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to add Pyramid memory.' });
+  }
+});
+
+app.put('/api/ra-pyramid/memory/:id', requireMainAdmin, (req, res) => {
+  try {
+    const entry = raPyramid.editMemory(req.params.id, req.body || {});
+    return res.json({ success: true, entry, state: raPyramid.getState() });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to update Pyramid memory.' });
+  }
+});
+
+app.delete('/api/ra-pyramid/memory/:id', requireMainAdmin, (req, res) => {
+  try {
+    const removed = raPyramid.eraseMemory(req.params.id);
+    if (!removed) {
+      return res.status(404).json({ error: 'Pyramid memory entry not found.' });
+    }
+    return res.json({ success: true, state: raPyramid.getState() });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to erase Pyramid memory.' });
+  }
+});
+
+app.get('/api/ra-pyramid/stone/verify', (_req, res) => {
+  const state = raPyramid.getState();
+  const valid = raPyramid.verifyStoneIntegrity();
+  return res.json({ success: true, valid, stoneCount: state.stoneLog.length });
+});
+
+// ----------------------------------------------------
 // 1B. NON-ADMIN CREDITS, STRIPE CHECKOUT & OWNER MONETIZATION
 // ----------------------------------------------------
 app.get('/api/credits/me', async (req, res) => {
@@ -1265,7 +1449,7 @@ app.get('/api/identity', (req, res) => {
   });
 });
 
-app.post('/api/identity', requireAuth, (req, res) => {
+app.post('/api/identity', requireMainAdmin, (req, res) => {
   try {
     const updated = db.updateIdentity(req.body);
     res.json({ success: true, identity: updated });
@@ -1274,7 +1458,7 @@ app.post('/api/identity', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/identity/rollback', requireAuth, (req, res) => {
+app.post('/api/identity/rollback', requireMainAdmin, (req, res) => {
   const { version } = req.body;
   const target = db.rollbackIdentity(Number(version));
   if (!target) {
@@ -1418,18 +1602,25 @@ app.post('/api/chat', async (req, res) => {
     taskMode = 'general',
     grounding,
     imageAttachment,
+    documentAttachment,
+    customSystemInstruction,
   } = req.body;
 
   const hasImageAttachment = Boolean(imageAttachment?.dataUrl && typeof imageAttachment.dataUrl === 'string');
+  const hasDocumentAttachment = Boolean(
+    documentAttachment?.dataUrl && typeof documentAttachment.dataUrl === 'string'
+  );
   const effectiveUserMessage =
     typeof message === 'string' && message.trim()
       ? message.trim()
+      : hasDocumentAttachment
+      ? `Analyze "${documentAttachment?.name || 'this document'}", summarize the key points, and extract important details.`
       : hasImageAttachment
       ? 'Analyze this image and tell me what you see.'
       : '';
 
   if (!effectiveUserMessage) {
-    return res.status(400).json({ error: 'Message text or image is required.' });
+    return res.status(400).json({ error: 'Message text, image, or document is required.' });
   }
 
   const creditGate = await enforceAiCredits(req, res, 'chat', `Ra Chat turn (${taskMode})`);
@@ -1474,6 +1665,8 @@ app.post('/api/chat', async (req, res) => {
       hasImageAttachment,
       explicitWebSearch: effectiveSearchGrounding,
       explicitMapsGrounding: effectiveMapsGrounding,
+      activePersonaId: activePersona?.id,
+      activePersonaName: activePersona?.name,
     });
 
     // 3. Retrieve relevant approved memories gated by Hippocampus pattern separation
@@ -1492,6 +1685,8 @@ app.post('/api/chat', async (req, res) => {
     // 4. Tools summary for system prompt
     const toolsSummary = ToolRegistry.getToolsSummary();
 
+    const detectedCreativeGenre = CreativeWritingEngine.detectCreativeGenreFromChat(effectiveUserMessage);
+
     // 5. Compile canonical system prompt with Prefrontal topic lock, active Sub-Persona & selective lore injection
     let systemPromptCompiled = compileSystemPrompt(
       identity,
@@ -1502,20 +1697,25 @@ app.post('/api/chat', async (req, res) => {
         injectLoreBible: brainDecision.injectLoreBible,
         brainDirective: brainDecision.brainDirective,
         activePersona,
+        isCreativeDraft: Boolean(detectedCreativeGenre),
       }
     );
-    const detectedCreativeGenre = brainDecision.injectLoreBible
-      ? CreativeWritingEngine.detectCreativeGenreFromChat(effectiveUserMessage)
-      : null;
     if (detectedCreativeGenre) {
       systemPromptCompiled += `\n\n${CreativeWritingEngine.compileAdaptivePromptBlock(detectedCreativeGenre)}`;
+    }
+    if (typeof customSystemInstruction === 'string' && customSystemInstruction.trim()) {
+      systemPromptCompiled += `\n\n[ACTIVE CHATBOT ROLE SYSTEM INSTRUCTION]\n${customSystemInstruction.trim()}`;
     }
 
     // 6. Record user message & auto-title fresh conversations
     const userMsgId = `msg-${Date.now()}-u`;
-    const storedUserContent = hasImageAttachment
-      ? `${effectiveUserMessage}\n\n[Photo attached${imageAttachment?.name ? `: ${imageAttachment.name}` : ''}]`
-      : effectiveUserMessage;
+    const storedUserContent = [
+      effectiveUserMessage,
+      hasImageAttachment ? `[Photo attached${imageAttachment?.name ? `: ${imageAttachment.name}` : ''}]` : '',
+      hasDocumentAttachment ? `[Document attached: ${documentAttachment?.name || 'uploaded file'}]` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
     db.addMessageToConversation(conv.id, {
       id: userMsgId,
       sender: 'user',
@@ -1541,24 +1741,26 @@ app.post('/api/chat', async (req, res) => {
       content: m.content,
     }));
 
-    // When active search/maps grounding or Vision triggers and provider is 'core', upgrade turn to Gemini
+    // When active search/maps grounding, Vision, or Document upload triggers and provider is 'core', upgrade turn to Gemini
     const effectiveProvider: ProviderType =
-      (effectiveSearchGrounding || effectiveMapsGrounding || hasImageAttachment) && provider === 'core'
+      (effectiveSearchGrounding || effectiveMapsGrounding || hasImageAttachment || hasDocumentAttachment) &&
+      provider === 'core'
         ? 'gemini'
         : (provider as ProviderType);
 
-    const effectiveModelId =
-      modelId && modelId !== 'ra-solar-core-v2'
-        ? modelId
-        : effectiveProvider === 'core'
-        ? 'ra-solar-core-v2'
-        : effectiveProvider === 'gemini'
-        ? 'gemini-4-hydrogen'
-        : effectiveProvider === 'openai'
-        ? 'gpt-4o'
-        : effectiveProvider === 'anthropic'
-        ? 'claude-3-7-sonnet-20250219'
-        : 'llama3.2:latest';
+    const effectiveModelId = hasDocumentAttachment && effectiveProvider === 'gemini'
+      ? 'gemini-4-hydrogen'
+      : modelId && modelId !== 'ra-solar-core-v2'
+      ? modelId
+      : effectiveProvider === 'core'
+      ? 'ra-solar-core-v2'
+      : effectiveProvider === 'gemini'
+      ? (geminiQuotaGuard.pickAvailableModel(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']) || 'gemini-3.1-flash-lite')
+      : effectiveProvider === 'openai'
+      ? 'gpt-4o'
+      : effectiveProvider === 'anthropic'
+      ? 'claude-3-7-sonnet-20250219'
+      : 'llama3.2:latest';
 
     const adapterRequest = {
       identity,
@@ -1579,6 +1781,13 @@ app.post('/api/chat', async (req, res) => {
             dataUrl: imageAttachment.dataUrl,
             mimeType: imageAttachment.mimeType || 'image/jpeg',
             name: imageAttachment.name,
+          }
+        : undefined,
+      documentAttachment: hasDocumentAttachment
+        ? {
+            dataUrl: documentAttachment.dataUrl,
+            mimeType: documentAttachment.mimeType || '',
+            name: documentAttachment.name || 'document.pdf',
           }
         : undefined,
     };
@@ -1627,12 +1836,19 @@ app.post('/api/chat', async (req, res) => {
     }
 
     // 10b. Cerebellum post-turn audit
+    const hasMemoryAdded = Boolean(adapterResponse.suggestedMemories && adapterResponse.suggestedMemories.length > 0);
     const completedTrace = zaricBrain.recordOutcome({
       traceId: brainDecision.traceId,
       userMessage: effectiveUserMessage,
       assistantReply: cleanReply,
       memoriesSuppliedCount: retrieved.suppliedMemories.length,
       webSearchUsed: Boolean(adapterResponse.groundingSources?.length || effectiveSearchGrounding),
+      latencyMs: adapterResponse.latencyMs,
+      tokensUsed: adapterResponse.tokensUsed?.totalTokens,
+      modelUsed: adapterResponse.modelId,
+      memoryOrIdentityDelta: hasMemoryAdded
+        ? `Extracted ${adapterResponse.suggestedMemories?.length} candidate memory pattern(s)`
+        : undefined,
     });
 
     // 11. Record Zaric response message
@@ -1690,14 +1906,49 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+// Document & File Analysis Route (PDF, DOCX, XLSX, PPTX via gemini-4-hydrogen)
+app.post('/api/docs/analyze', async (req, res) => {
+  const { fileName, mimeType, dataUrl, mode, question, history, systemRole } = req.body || {};
+  if (!fileName || typeof fileName !== 'string' || !dataUrl || typeof dataUrl !== 'string') {
+    return res.status(400).json({
+      error: 'fileName and base64 file dataUrl are required.',
+    });
+  }
+
+  const creditGate = await enforceAiCredits(req, res, 'chat', `Document analysis (${mode || 'summary'})`);
+  if (!creditGate.ok) return;
+
+  try {
+    const result = await analyzeDocumentWithGemini({
+      fileName: fileName.trim(),
+      mimeType: typeof mimeType === 'string' ? mimeType : undefined,
+      dataUrl,
+      mode: (mode as DocumentAnalysisMode) || 'summary',
+      question: typeof question === 'string' ? question : undefined,
+      history: Array.isArray(history) ? (history as DocumentQaTurn[]) : undefined,
+      systemRole: typeof systemRole === 'string' ? systemRole : undefined,
+    });
+    res.json(result);
+  } catch (err: any) {
+    creditLedger.refundCredits(
+      creditGate.actor,
+      creditGate.charged,
+      'chat',
+      err?.message || 'Document analysis error'
+    );
+    const mapped = mapGeminiErrorStatus(err);
+    res.status(mapped.status).json({ error: mapped.message });
+  }
+});
+
 // ----------------------------------------------------
-// 5. PROVIDERS & CONNECTIONS
+// 5. PROVIDERS & CONNECTIONS (ADMIN ONLY)
 // ----------------------------------------------------
-app.get('/api/providers', (req, res) => {
+app.get('/api/providers', requireMainAdmin, (req, res) => {
   res.json({ providers: db.getProviderConfigs() });
 });
 
-app.post('/api/providers/test', async (req, res) => {
+app.post('/api/providers/test', requireMainAdmin, async (req, res) => {
   const { provider, modelId } = req.body;
   try {
     const testResult = await adapterRegistry.testProviderConnection(provider as ProviderType, modelId);
@@ -1712,7 +1963,7 @@ app.post('/api/providers/test', async (req, res) => {
   }
 });
 
-app.post('/api/providers/config', requireAuth, (req, res) => {
+app.post('/api/providers/config', requireMainAdmin, (req, res) => {
   const { provider, modelId, endpointUrl, enabled } = req.body;
   const updated = db.updateProviderConfig(provider as ProviderType, {
     modelId,
@@ -1937,20 +2188,35 @@ app.post('/api/workspace/project', requireAuth, (req, res) => {
 });
 
 // ----------------------------------------------------
-// 7B. MAIN ADMIN ONLY: SELF-ARCHITECT & LIVE CODE UPDATER
+// 7B. ARCHITECT: ADMIN (APP SOURCE) + USERS (SANDBOX, DOMAINS, CLOUDS)
 // ----------------------------------------------------
-app.get('/api/architect/state', requireMainAdmin, (req, res) => {
-  res.json({ success: true, ...selfArchitect.getState() });
+app.get('/api/architect/state', (req, res) => {
+  const full = selfArchitect.getState();
+  if (isMainAdminRequest(req)) {
+    return res.json({ success: true, ...full });
+  }
+  return res.json({
+    success: true,
+    messages: full.messages.filter(m => m.scope === 'sandbox'),
+    batches: full.batches.filter(b => b.scope === 'sandbox'),
+    lastDeployment: null,
+  });
 });
 
-app.get('/api/architect/files', requireMainAdmin, (req, res) => {
+app.get('/api/architect/files', (req, res) => {
   const scope = req.query.scope === 'sandbox' ? 'sandbox' : 'app_source';
+  if (scope === 'app_source' && !isMainAdminRequest(req)) {
+    return res.status(403).json({ error: 'Zaric live source inspection is restricted to the Owner Admin.' });
+  }
   const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
   res.json({ success: true, scope, projectId, files: selfArchitect.listEditableFiles(scope, projectId) });
 });
 
-app.get('/api/architect/file', requireMainAdmin, (req, res) => {
+app.get('/api/architect/file', (req, res) => {
   const scope = req.query.scope === 'sandbox' ? 'sandbox' : 'app_source';
+  if (scope === 'app_source' && !isMainAdminRequest(req)) {
+    return res.status(403).json({ error: 'Zaric live source reading is restricted to the Owner Admin.' });
+  }
   const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
   const filePath = typeof req.query.path === 'string' ? req.query.path : '';
   try {
@@ -1961,16 +2227,24 @@ app.get('/api/architect/file', requireMainAdmin, (req, res) => {
   }
 });
 
-app.post('/api/architect/converse', requireMainAdmin, async (req, res) => {
+app.post('/api/architect/converse', async (req, res) => {
   try {
     const {
       prompt,
-      scope = 'app_source',
+      scope = 'sandbox',
       projectId,
       appTarget = 'auto',
       pinnedFiles = [],
       applyImmediate = false,
     } = req.body || {};
+
+    const resolvedScope = scope === 'app_source' ? 'app_source' : 'sandbox';
+    if (resolvedScope === 'app_source') {
+      if (!isMainAdminRequest(req)) {
+        return res.status(403).json({ error: 'Editing Zaric app source code is restricted to the Owner Admin.' });
+      }
+      if (!ensureSourceEditsUnlocked(res)) return;
+    }
 
     const validTargets: AppPlatformTarget[] = [
       'auto',
@@ -1987,10 +2261,6 @@ app.post('/api/architect/converse', requireMainAdmin, async (req, res) => {
       'pwa_web',
     ];
     const resolvedTarget: AppPlatformTarget = validTargets.includes(appTarget) ? appTarget : 'auto';
-    const resolvedScope = scope === 'sandbox' ? 'sandbox' : 'app_source';
-    if (resolvedScope === 'app_source' && !ensureSourceEditsUnlocked(res)) {
-      return;
-    }
 
     const result = await selfArchitect.converseAndPropose({
       prompt: String(prompt || ''),
@@ -2000,9 +2270,28 @@ app.post('/api/architect/converse', requireMainAdmin, async (req, res) => {
       pinnedFiles: Array.isArray(pinnedFiles) ? pinnedFiles.map(String) : [],
     });
 
+    const testUntilWorking = req.body?.testUntilWorking !== false;
     let applyResult: Awaited<ReturnType<typeof selfArchitect.applyBatch>> | undefined;
+    let testVerification: Awaited<ReturnType<typeof selfArchitect.applyAndTestUntilWorking>>['testVerification'] | undefined;
+
     if (applyImmediate && result.batch && result.batch.edits.length > 0) {
-      applyResult = await selfArchitect.applyBatch(result.batch.id);
+      if (testUntilWorking) {
+        const loopOutcome = await selfArchitect.applyAndTestUntilWorking({
+          batchId: result.batch.id,
+          maxAttempts: 4,
+          includeBuildCheck: resolvedScope === 'app_source',
+        });
+        testVerification = loopOutcome.testVerification;
+        applyResult = {
+          success: loopOutcome.success,
+          autoReverted: loopOutcome.autoReverted,
+          batch: loopOutcome.batch || result.batch,
+          typeCheckResult: loopOutcome.batch?.typeCheckResult,
+          testVerification: loopOutcome.testVerification,
+        };
+      } else {
+        applyResult = await selfArchitect.applyBatch(result.batch.id);
+      }
     }
 
     res.json({
@@ -2011,6 +2300,7 @@ app.post('/api/architect/converse', requireMainAdmin, async (req, res) => {
       raMessage: result.raMessage,
       batch: applyResult?.batch || result.batch,
       applyResult,
+      testVerification,
     });
   } catch (err: any) {
     const { msg, status } = parseStudioUpstreamError(err, 'Ra Self-Architect request failed.');
@@ -2018,7 +2308,108 @@ app.post('/api/architect/converse', requireMainAdmin, async (req, res) => {
   }
 });
 
-app.get('/api/architect/sandbox-zip', requireMainAdmin, (req, res) => {
+app.post('/api/architect/test-and-apply', async (req, res) => {
+  try {
+    const {
+      batchId,
+      prompt,
+      scope = 'app_source',
+      projectId,
+      appTarget = 'auto',
+      pinnedFiles = [],
+      maxAttempts = 4,
+      includeBuildCheck = true,
+    } = req.body || {};
+
+    let resolvedScope: 'app_source' | 'sandbox' = scope === 'sandbox' ? 'sandbox' : 'app_source';
+    if (typeof batchId === 'string' && batchId.trim()) {
+      const found = selfArchitect.getState().batches.find(b => b.id === batchId.trim());
+      if (found) {
+        resolvedScope = found.scope;
+      }
+    }
+
+    if (resolvedScope === 'app_source') {
+      if (!isMainAdminRequest(req)) {
+        return res.status(403).json({ error: 'Testing and applying app_source updates requires Owner Admin access.' });
+      }
+      if (!ensureSourceEditsUnlocked(res)) return;
+    }
+
+    const validTargets: AppPlatformTarget[] = [
+      'auto',
+      'fullstack_nextjs',
+      'domain_site',
+      'cloud_infra',
+      'desktop_electron',
+      'mobile_expo',
+      'mobile_swiftui',
+      'backend_node',
+      'python_ai',
+      'browser_ext',
+      'cli_tool',
+      'pwa_web',
+    ];
+    const resolvedTarget: AppPlatformTarget = validTargets.includes(appTarget) ? appTarget : 'auto';
+
+    const outcome = await selfArchitect.applyAndTestUntilWorking({
+      batchId: typeof batchId === 'string' && batchId.trim() ? batchId.trim() : undefined,
+      prompt: typeof prompt === 'string' ? prompt : undefined,
+      scope: resolvedScope,
+      projectId: typeof projectId === 'string' ? projectId : undefined,
+      appTarget: resolvedTarget,
+      pinnedFiles: Array.isArray(pinnedFiles) ? pinnedFiles.map(String) : [],
+      maxAttempts: Number(maxAttempts) || 4,
+      includeBuildCheck: includeBuildCheck !== false,
+    });
+
+    if (resolvedScope === 'app_source' && outcome.success && !outcome.autoReverted && outcome.batch) {
+      try {
+        if (activeViteServer?.moduleGraph?.invalidateAll) {
+          activeViteServer.moduleGraph.invalidateAll();
+        }
+      } catch {
+        // ignore in production mode
+      }
+      try {
+        const editCount = Array.isArray(outcome.batch.edits) ? outcome.batch.edits.length : 1;
+        db.addMemory({
+          content: `[Verified Self-Update] Tested (${outcome.testVerification.attempts} attempt(s)) & applied ${editCount} file(s): ${outcome.batch.planSummary || outcome.batch.id}`,
+          category: 'project_decision',
+          source: 'Zaric Test-Until-Working Gate',
+          sourceType: 'user_statement',
+          approved: true,
+          tags: ['live-code-update', 'test-verified', 'self-architect'],
+          importance: 4,
+        });
+      } catch {
+        // ignore memory write error
+      }
+      notifyLiveAppUpdate(
+        `Verified update (${outcome.testVerification.attempts} test run(s)) applied — tap Reload to activate`,
+        {
+          codeRebuildRequired: true,
+          memoriesUpdated: true,
+          sourceLabel: 'Zaric Test-Until-Working Gate',
+        }
+      );
+    }
+
+    res.json({
+      success: outcome.success,
+      autoReverted: outcome.autoReverted,
+      batch: outcome.batch,
+      userMessage: outcome.userMessage,
+      raMessage: outcome.raMessage,
+      testVerification: outcome.testVerification,
+    });
+  } catch (err: any) {
+    const { msg, status } = parseStudioUpstreamError(err, 'Test-before-update loop failed.');
+    res.status(status).json({ error: msg });
+  }
+});
+
+app.get('/api/architect/sandbox-zip', (req, res) => {
   try {
     const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
     const pkg = selfArchitect.exportSandboxZip(projectId);
@@ -2030,16 +2421,48 @@ app.get('/api/architect/sandbox-zip', requireMainAdmin, (req, res) => {
   }
 });
 
+app.post('/api/architect/sandbox-write', requireAuth, (req, res) => {
+  try {
+    const { projectId, filePath, content } = req.body || {};
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+      return res.status(400).json({ error: 'filePath is required.' });
+    }
+    const saved = selfArchitect.writeSandboxFile({
+      projectId: typeof projectId === 'string' ? projectId : undefined,
+      filePath,
+      content: typeof content === 'string' ? content : '',
+    });
+    return res.json({ success: true, ...saved });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to save sandbox file.' });
+  }
+});
+
+app.post('/api/architect/sandbox-run', requireAuth, (req, res) => {
+  try {
+    const { projectId, filePath, code, language } = req.body || {};
+    const result = selfArchitect.runSandboxCode({
+      projectId: typeof projectId === 'string' ? projectId : undefined,
+      filePath: typeof filePath === 'string' ? filePath : undefined,
+      code: typeof code === 'string' ? code : undefined,
+      language: language === 'html' ? 'html' : 'js',
+    });
+    return res.json({ success: true, result });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Sandbox execution failed.' });
+  }
+});
+
 // Areas Directory, Multi-Project Workspaces, Hosted Domains & Cloud Stacks
 app.get('/api/architect/areas', requireMainAdmin, (req, res) => {
   res.json({ success: true, areas: cloudDomainForge.getRaAreas() });
 });
 
-app.get('/api/architect/projects', requireMainAdmin, (req, res) => {
+app.get('/api/architect/projects', (req, res) => {
   res.json({ success: true, projects: cloudDomainForge.listProjects() });
 });
 
-app.post('/api/architect/projects', requireMainAdmin, (req, res) => {
+app.post('/api/architect/projects', (req, res) => {
   try {
     const { name, kind = 'app', description, target } = req.body || {};
     const project = cloudDomainForge.createProject({
@@ -2054,7 +2477,7 @@ app.post('/api/architect/projects', requireMainAdmin, (req, res) => {
   }
 });
 
-app.delete('/api/architect/projects/:id', requireMainAdmin, (req, res) => {
+app.delete('/api/architect/projects/:id', (req, res) => {
   try {
     const deleted = cloudDomainForge.deleteProject(req.params.id);
     if (!deleted) return res.status(404).json({ error: 'Project not found.' });
@@ -2064,7 +2487,7 @@ app.delete('/api/architect/projects/:id', requireMainAdmin, (req, res) => {
   }
 });
 
-app.get('/api/architect/domains', requireMainAdmin, (req, res) => {
+app.get('/api/architect/domains', (req, res) => {
   const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'your-server.example.com');
   const domains = cloudDomainForge.listDomains().map(d => ({
     ...d,
@@ -2073,16 +2496,17 @@ app.get('/api/architect/domains', requireMainAdmin, (req, res) => {
   res.json({ success: true, domains });
 });
 
-app.post('/api/architect/domains', requireMainAdmin, (req, res) => {
+app.post('/api/architect/domains', (req, res) => {
   try {
     const { title, slug, hostname, targetType, projectId, areaId, sslMode } = req.body || {};
+    const resolvedTargetType = targetType === 'ra_area' && isMainAdminRequest(req) ? 'ra_area' : 'project';
     const domain = cloudDomainForge.createDomain({
       title: String(title || 'Custom Site'),
       slug: typeof slug === 'string' ? slug : undefined,
       hostname: typeof hostname === 'string' ? hostname : undefined,
-      targetType: targetType === 'ra_area' ? 'ra_area' : 'project',
+      targetType: resolvedTargetType,
       projectId: typeof projectId === 'string' ? projectId : undefined,
-      areaId: typeof areaId === 'string' ? areaId : undefined,
+      areaId: typeof areaId === 'string' && isMainAdminRequest(req) ? areaId : undefined,
       sslMode: sslMode === 'cloudflare' || sslMode === 'caddy' ? sslMode : 'auto_proxy',
     });
     const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'your-server.example.com');
@@ -2096,13 +2520,13 @@ app.post('/api/architect/domains', requireMainAdmin, (req, res) => {
   }
 });
 
-app.delete('/api/architect/domains/:id', requireMainAdmin, (req, res) => {
+app.delete('/api/architect/domains/:id', (req, res) => {
   const ok = cloudDomainForge.deleteDomain(req.params.id);
   if (!ok) return res.status(404).json({ error: 'Domain not found.' });
   res.json({ success: true });
 });
 
-app.post('/api/architect/domains/:id/verify-dns', requireMainAdmin, async (req, res) => {
+app.post('/api/architect/domains/:id/verify-dns', async (req, res) => {
   try {
     const domain = await cloudDomainForge.verifyDomainDns(req.params.id);
     const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'your-server.example.com');
@@ -2115,11 +2539,11 @@ app.post('/api/architect/domains/:id/verify-dns', requireMainAdmin, async (req, 
   }
 });
 
-app.get('/api/architect/clouds', requireMainAdmin, (req, res) => {
+app.get('/api/architect/clouds', (req, res) => {
   res.json({ success: true, clouds: cloudDomainForge.listClouds() });
 });
 
-app.post('/api/architect/clouds', requireMainAdmin, (req, res) => {
+app.post('/api/architect/clouds', (req, res) => {
   try {
     const { name, provider = 'gcp_cloud_run', region, services, envKeys } = req.body || {};
     const validProviders: CloudProviderTarget[] = [
@@ -2149,13 +2573,13 @@ app.post('/api/architect/clouds', requireMainAdmin, (req, res) => {
   }
 });
 
-app.delete('/api/architect/clouds/:id', requireMainAdmin, (req, res) => {
+app.delete('/api/architect/clouds/:id', (req, res) => {
   const ok = cloudDomainForge.deleteCloudStack(req.params.id);
   if (!ok) return res.status(404).json({ error: 'Cloud stack not found.' });
   res.json({ success: true });
 });
 
-app.put('/api/architect/clouds/:id/kv', requireMainAdmin, (req, res) => {
+app.put('/api/architect/clouds/:id/kv', (req, res) => {
   try {
     const { key, value } = req.body || {};
     const cloud = cloudDomainForge.updateCloudKv(
@@ -2226,21 +2650,73 @@ app.get('/preview/:projectId/*', (req, res) => {
   return res.sendFile(asset.fullPath);
 });
 
-app.post('/api/architect/batches/:id/apply', requireMainAdmin, async (req, res) => {
+app.post('/api/architect/batches/:id/apply', async (req, res) => {
   try {
     const targetBatch = selfArchitect.getState().batches.find(b => b.id === req.params.id);
-    if (targetBatch?.scope === 'app_source' && !ensureSourceEditsUnlocked(res)) return;
-    const result = await selfArchitect.applyBatch(req.params.id);
+    if (targetBatch?.scope === 'app_source') {
+      if (!isMainAdminRequest(req)) {
+        return res.status(403).json({ error: 'Applying live app_source edits requires Owner Admin access.' });
+      }
+      if (!ensureSourceEditsUnlocked(res)) return;
+    }
+    const testUntilWorking = req.body?.testUntilWorking === true;
+    const result = testUntilWorking
+      ? await selfArchitect.applyAndTestUntilWorking({
+          batchId: req.params.id,
+          maxAttempts: 4,
+          includeBuildCheck: targetBatch?.scope === 'app_source',
+        })
+      : await selfArchitect.applyBatch(req.params.id, {
+          verifyTests: req.body?.verifyTests !== false,
+          includeBuildCheck: Boolean(req.body?.includeBuildCheck),
+        });
+    const appliedBatch = result.batch || targetBatch;
+    if (targetBatch?.scope === 'app_source' && result?.success && !result?.autoReverted && appliedBatch) {
+      try {
+        if (activeViteServer?.moduleGraph?.invalidateAll) {
+          activeViteServer.moduleGraph.invalidateAll();
+        }
+      } catch {
+        // ignore if production mode
+      }
+      try {
+        const editCount = Array.isArray(appliedBatch.edits) ? appliedBatch.edits.length : 1;
+        db.addMemory({
+          content: `[Live Self-Update] Verified & applied ${editCount} app_source file edit(s): ${appliedBatch.planSummary || appliedBatch.id}`,
+          category: 'project_decision',
+          source: 'Zaric Self-Update Forge',
+          sourceType: 'user_statement',
+          approved: true,
+          tags: ['live-code-update', 'self-architect'],
+          importance: 4,
+        });
+      } catch {
+        // ignore memory write error
+      }
+      notifyLiveAppUpdate(
+        `Live app update (${appliedBatch.edits?.length || 1} file(s)) verified & applied — tap Reload to make official`,
+        {
+          codeRebuildRequired: true,
+          memoriesUpdated: true,
+          sourceLabel: 'Zaric Self-Update Forge',
+        }
+      );
+    }
     res.json(result);
   } catch (err: any) {
     res.status(400).json({ error: err?.message || 'Failed to apply update batch.' });
   }
 });
 
-app.post('/api/architect/batches/:id/auto-fix', requireMainAdmin, async (req, res) => {
+app.post('/api/architect/batches/:id/auto-fix', async (req, res) => {
   try {
     const targetBatch = selfArchitect.getState().batches.find(b => b.id === req.params.id);
-    if (targetBatch?.scope === 'app_source' && !ensureSourceEditsUnlocked(res)) return;
+    if (targetBatch?.scope === 'app_source') {
+      if (!isMainAdminRequest(req)) {
+        return res.status(403).json({ error: 'Auto-fixing app_source batches requires Owner Admin access.' });
+      }
+      if (!ensureSourceEditsUnlocked(res)) return;
+    }
     const result = await selfArchitect.autoFixBatch(req.params.id);
     res.json({ success: true, ...result });
   } catch (err: any) {
@@ -2249,10 +2725,15 @@ app.post('/api/architect/batches/:id/auto-fix', requireMainAdmin, async (req, re
   }
 });
 
-app.post('/api/architect/batches/:id/rollback', requireMainAdmin, (req, res) => {
+app.post('/api/architect/batches/:id/rollback', (req, res) => {
   try {
     const targetBatch = selfArchitect.getState().batches.find(b => b.id === req.params.id);
-    if (targetBatch?.scope === 'app_source' && !ensureSourceEditsUnlocked(res)) return;
+    if (targetBatch?.scope === 'app_source') {
+      if (!isMainAdminRequest(req)) {
+        return res.status(403).json({ error: 'Rolling back app_source batches requires Owner Admin access.' });
+      }
+      if (!ensureSourceEditsUnlocked(res)) return;
+    }
     const batch = selfArchitect.rollbackBatch(req.params.id);
     res.json({ success: true, batch });
   } catch (err: any) {
@@ -2260,8 +2741,48 @@ app.post('/api/architect/batches/:id/rollback', requireMainAdmin, (req, res) => 
   }
 });
 
-app.post('/api/architect/batches/:id/reject', requireMainAdmin, (req, res) => {
+app.post('/api/architect/revert-last-stable', async (req, res) => {
   try {
+    const rawScope = req.body?.scope === 'sandbox' ? 'sandbox' : req.body?.scope === 'app_source' ? 'app_source' : undefined;
+    if (!rawScope || rawScope === 'app_source') {
+      if (!isMainAdminRequest(req)) {
+        return res.status(403).json({ error: 'Reverting live app_source to last stable requires Owner Admin access.' });
+      }
+      if (!ensureSourceEditsUnlocked(res)) return;
+    }
+    const projectId = typeof req.body?.projectId === 'string' ? req.body.projectId.trim() : undefined;
+    const result = await selfArchitect.revertToLastStable({
+      scope: rawScope,
+      projectId,
+    });
+    if (result.batch.scope === 'app_source') {
+      try {
+        if (activeViteServer?.moduleGraph?.invalidateAll) {
+          activeViteServer.moduleGraph.invalidateAll();
+        }
+      } catch {
+        // ignore if production mode
+      }
+      notifyLiveAppUpdate(
+        `Reverted to last stable verified state (${result.restoredFiles.length} file(s) restored) — tap Reload to sync`,
+        {
+          codeRebuildRequired: true,
+          sourceLabel: 'Zaric Self-Update Forge (Revert to Last Stable)',
+        }
+      );
+    }
+    res.json(result);
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Could not revert to last stable state.' });
+  }
+});
+
+app.post('/api/architect/batches/:id/reject', (req, res) => {
+  try {
+    const targetBatch = selfArchitect.getState().batches.find(b => b.id === req.params.id);
+    if (targetBatch?.scope === 'app_source' && !isMainAdminRequest(req)) {
+      return res.status(403).json({ error: 'Rejecting app_source batches requires Owner Admin access.' });
+    }
     const batch = selfArchitect.rejectBatch(req.params.id);
     res.json({ success: true, batch });
   } catch (err: any) {
@@ -2445,11 +2966,11 @@ app.post('/api/brain/study', requireAuth, async (req, res) => {
     }
     const result = await zaricBrain.studyTopic({
       domainId: domainId as BrainStudyDomainId,
-      topic: typeof topic === 'string' ? topic : undefined,
+      topic: typeof topic === 'string' && topic.trim() ? topic.trim() : String(domainId),
     });
     db.addMemory({
       category: 'verified_research',
-      content: `[Brain Study · ${result.module.label}] ${result.insightSummary} (Rule: ${result.newRule})`,
+      content: `[Brain Study · ${result.module.label}] ${result.cycle?.insightSummary || result.learnedInsights[0] || ''} (Rule: ${result.newBehaviorRule})`,
       source: 'Brain Study Lab',
       sourceType: 'verified_research',
       approved: true,
@@ -2466,7 +2987,7 @@ app.post('/api/brain/self-improve', requireAuth, async (req, res) => {
   try {
     const { customObjective } = req.body || {};
     const result = await zaricBrain.runSelfImprovementCycle(
-      typeof customObjective === 'string' ? customObjective : undefined
+      typeof customObjective === 'string' ? { customObjective } : undefined
     );
     db.addMemory({
       category: 'project_decision',
@@ -2483,7 +3004,24 @@ app.post('/api/brain/self-improve', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/brain/reset-traces', requireAuth, (_req, res) => {
+app.post('/api/brain/probe', async (req, res) => {
+  try {
+    const { regionId, query, personaName } = req.body || {};
+    if (!regionId || typeof regionId !== 'string') {
+      return res.status(400).json({ error: 'regionId is required to probe a brain region.' });
+    }
+    const result = await zaricBrain.probeRegion({
+      regionId: regionId as BrainRegionId,
+      query: typeof query === 'string' ? query : undefined,
+      personaName: typeof personaName === 'string' ? personaName : undefined,
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Failed to probe brain region.' });
+  }
+});
+
+app.post('/api/brain/reset-traces', requireMainAdmin, (_req, res) => {
   const brain = zaricBrain.resetTraces();
   res.json({ success: true, brain });
 });
@@ -2493,10 +3031,15 @@ app.post('/api/brain/reset-traces', requireAuth, (_req, res) => {
 // ----------------------------------------------------
 app.get('/api/personas', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const anchorsById = new Map(bookSeries.getState().characterAnchors.map(a => [a.id, a.canonicalImageUrl]));
+  const personas = db.getSubPersonas().map(p => ({
+    ...p,
+    image: anchorsById.get(p.id) || p.image || `/api/book-series/art/anchor_${p.id}.jpg`,
+  }));
   res.json({
     success: true,
     activePersonaId: db.getActivePersonaId(),
-    personas: db.getSubPersonas(),
+    personas,
   });
 });
 
@@ -2515,6 +3058,39 @@ app.post('/api/personas/activate', (req, res) => {
     activePersona: active,
     personas: db.getSubPersonas(),
   });
+});
+
+app.get('/api/personas/autonomy', (_req, res) => {
+  res.json({ success: true, summary: personaAutonomy.getSummary() });
+});
+
+app.post('/api/personas/autonomy/toggle', requireAuth, (req, res) => {
+  const enabled = Boolean(req.body?.enabled);
+  const summary = personaAutonomy.toggleEnabled(enabled);
+  res.json({ success: true, summary });
+});
+
+app.post('/api/personas/autonomy/tick', async (req, res) => {
+  try {
+    const { personaId, expandWorld } = req.body || {};
+    const outcome = await personaAutonomy.runSinglePersonaCycle(
+      typeof personaId === 'string' ? personaId : undefined,
+      expandWorld === undefined ? true : Boolean(expandWorld),
+      true
+    );
+    return res.json({ success: true, ...outcome });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Sub-persona autonomous cycle failed.' });
+  }
+});
+
+app.post('/api/personas/autonomy/deploy-all', async (_req, res) => {
+  try {
+    const outcome = await personaAutonomy.deployAllToRaWorld();
+    return res.json({ success: true, ...outcome });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to deploy sub-persona fleet.' });
+  }
 });
 
 app.post('/api/personas', requireAuth, (req, res) => {
@@ -2645,6 +3221,263 @@ app.post('/api/father/save-wisdom', requireAuth, (req, res) => {
 });
 
 // ----------------------------------------------------
+// 10A-3B. REAL-TIME UPDATE BRIDGE (ZARIC <-> RA)
+// ----------------------------------------------------
+app.get('/api/bridge/status', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.json({ success: true, bridge: updateBridge.getStatus() });
+});
+
+app.get('/api/bridge/health', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  try {
+    const sov = db.getSovereignStatus();
+    const force = req.query.fresh === '1' || req.query.fresh === 'true';
+    const health = await updateBridge.getBridgeHealth({
+      force,
+      conduitsBlocked: Boolean(sov.locked && sov.blockExternalConduits),
+    });
+    res.json({ success: true, health });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to probe Zaric-Ra bridge health.' });
+  }
+});
+
+app.get('/api/bridge/kit', (req, res) => {
+  const origin = `${req.protocol}://${req.get('host')}`;
+  res.json({ success: true, kit: updateBridge.getSetupKit(origin) });
+});
+
+app.put('/api/bridge/config', requireMainAdmin, (req, res) => {
+  try {
+    const {
+      raWebhookUrl,
+      sandboxMode,
+      sharedSecret,
+      clearSharedSecret,
+      outboundRaToken,
+      clearOutboundRaToken,
+    } = req.body || {};
+    const bridge = updateBridge.updateConfig({
+      raWebhookUrl: typeof raWebhookUrl === 'string' ? raWebhookUrl : undefined,
+      sandboxMode:
+        sandboxMode === 'sandbox_only' || sandboxMode === 'workspace_code'
+          ? sandboxMode
+          : undefined,
+      sharedSecret: typeof sharedSecret === 'string' ? sharedSecret : undefined,
+      clearSharedSecret: Boolean(clearSharedSecret),
+      outboundRaToken: typeof outboundRaToken === 'string' ? outboundRaToken : undefined,
+      clearOutboundRaToken: Boolean(clearOutboundRaToken),
+    });
+    res.json({ success: true, bridge });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Could not update Real-Time Update Bridge settings.' });
+  }
+});
+
+app.post('/api/bridge/push-to-ra', requireMainAdmin, async (req, res) => {
+  if (!ensureExternalConduitUnlocked(res)) return;
+  try {
+    const { type, target, content, dryRun, summary, overrideWebhookUrl } = req.body || {};
+    const result = await updateBridge.pushUpdateToRa({
+      type: type === 'diff' || type === 'verify_only' ? type : 'file',
+      target: typeof target === 'string' ? target : undefined,
+      content: typeof content === 'string' ? content : undefined,
+      dryRun: Boolean(dryRun),
+      summary: typeof summary === 'string' ? summary : undefined,
+      overrideWebhookUrl: typeof overrideWebhookUrl === 'string' ? overrideWebhookUrl : undefined,
+    });
+    res.json({ success: result.ok, ...result });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Push to Ra failed.' });
+  }
+});
+
+app.post('/api/bridge/test-self', requireMainAdmin, async (req, res) => {
+  try {
+    const { target, dryRun } = req.body || {};
+    const result = await updateBridge.runSelfTest({
+      target: typeof target === 'string' ? target : undefined,
+      dryRun: dryRun !== false,
+    });
+    res.json({ success: result.ok, ...result });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Bridge self-test failed.' });
+  }
+});
+
+app.post('/api/bridge/test-connection', requireMainAdmin, async (req, res) => {
+  try {
+    const targetMode = req.body?.targetMode === 'local' ? 'local' : 'remote';
+    if (targetMode === 'remote' && !ensureExternalConduitUnlocked(res)) return;
+    const overrideWebhookUrl =
+      typeof req.body?.overrideWebhookUrl === 'string' ? req.body.overrideWebhookUrl : undefined;
+    const result = await updateBridge.testConnection({
+      targetMode,
+      overrideWebhookUrl,
+    });
+    res.json({ success: result.ok, ...result });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Bridge connection test failed.' });
+  }
+});
+
+// Shared knowledge index & peer reconstruction blueprint (Owner Admin OR authenticated RA peer Bearer)
+function isOwnerOrPeerBearerAuthorized(req: express.Request): boolean {
+  if (isMainAdminRequest(req)) return true;
+  const raToken = updateBridge.getEffectiveRaToken();
+  const authHeader = String(req.headers.authorization || '').trim();
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const xRa = String(req.headers['x-ra-token'] || '').trim();
+  const candidate = bearer || xRa;
+  if (!raToken || !candidate) return false;
+  const a = Buffer.from(raToken, 'utf8');
+  const b = Buffer.from(candidate, 'utf8');
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+
+app.get('/api/bridge/knowledge-index', (req, res) => {
+  if (!isOwnerOrPeerBearerAuthorized(req)) {
+    return res.status(401).json({ error: 'Unauthorized: Owner Admin or signed RA Bearer token required.' });
+  }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  return res.json({ success: true, knowledge: evolvingWorld.getKnowledgePacket() });
+});
+
+app.get('/api/bridge/recreate-blueprint', (req, res) => {
+  if (!isOwnerOrPeerBearerAuthorized(req)) {
+    return res.status(401).json({ error: 'Unauthorized: Owner Admin or signed RA Bearer token required.' });
+  }
+  try {
+    const bundle = exportStandaloneSovereignBundle({ includeData: false });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${bundle.fileName}"`);
+    return res.send(bundle.buffer);
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to generate peer reconstruction bundle.' });
+  }
+});
+
+// ----------------------------------------------------
+// 10A-3C. 24/7 VIRTUAL WORLD, SOVEREIGNTY MODE & MUTUAL REPAIR
+// ----------------------------------------------------
+app.get('/api/world-evolving/state', requireMainAdmin, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.json({ success: true, state: evolvingWorld.getState() });
+});
+
+app.get('/api/world-evolving/stream', (req, res) => {
+  const authed = isMainAdminRequest(req) || extractCookieAdminIdentity(req).valid;
+  if (!authed) {
+    return res.status(401).json({ error: 'Owner Admin authentication required for Virtual World stream.' });
+  }
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  res.write(`event: world_evolving_update\ndata: ${JSON.stringify(evolvingWorld.getState())}\n\n`);
+  const unsub = evolvingWorld.subscribeEvents((eventName, payload) => {
+    try {
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch {
+      unsub();
+    }
+  });
+  const keepalive = setInterval(() => {
+    try {
+      res.write(': keepalive\n\n');
+    } catch {
+      clearInterval(keepalive);
+      unsub();
+    }
+  }, 20000);
+  req.on('close', () => {
+    clearInterval(keepalive);
+    unsub();
+  });
+});
+
+app.post('/api/world-evolving/sovereignty', requireMainAdmin, (req, res) => {
+  const enabled = Boolean(req.body?.enabled);
+  const state = evolvingWorld.setSovereigntyMode(enabled);
+  db.logAudit(
+    'system',
+    enabled ? 'SOVEREIGNTY_MODE_ON' : 'SOVEREIGNTY_MODE_OFF',
+    `Owner toggled autonomous Sovereignty Mode ${enabled ? 'ON' : 'OFF'}`,
+    true,
+    'owner'
+  );
+  res.json({ success: true, state });
+});
+
+app.post('/api/world-evolving/run-automation', requireMainAdmin, async (_req, res) => {
+  try {
+    const run = await evolvingWorld.runInterfaceAutomation();
+    res.json({ success: true, run, state: evolvingWorld.getState() });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Interface automation failed.' });
+  }
+});
+
+app.post('/api/world-evolving/run-cycle', requireMainAdmin, async (req, res) => {
+  try {
+    const customGoal = typeof req.body?.goal === 'string' ? req.body.goal : undefined;
+    const outcome = await evolvingWorld.runEvolutionCycle({ manual: true, customGoal });
+    res.json({ success: outcome.ok, summary: outcome.summary, state: outcome.state });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Evolution cycle failed.' });
+  }
+});
+
+app.post('/api/world-evolving/heartbeat', requireMainAdmin, async (_req, res) => {
+  try {
+    const nodes = await evolvingWorld.runMutualHeartbeat();
+    res.json({ success: true, nodes, state: evolvingWorld.getState() });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Mutual heartbeat failed.' });
+  }
+});
+
+app.post('/api/world-evolving/repair', requireMainAdmin, async (req, res) => {
+  try {
+    const target = req.body?.target === 'RA' ? 'RA' : 'ZARIC';
+    const outcome = await evolvingWorld.attemptRepair(target);
+    res.json({ success: outcome.ok, message: outcome.message, state: outcome.state });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Repair attempt failed.' });
+  }
+});
+
+app.post('/api/world-evolving/snapshots', requireMainAdmin, (req, res) => {
+  const reason =
+    typeof req.body?.reason === 'string' && req.body.reason.trim()
+      ? req.body.reason.trim()
+      : 'Manual recovery snapshot by Owner';
+  const snapshot = evolvingWorld.takeSnapshot(reason, 'OWNER', true);
+  res.json({ success: true, snapshot, state: evolvingWorld.getState() });
+});
+
+app.post('/api/world-evolving/snapshots/:id/restore', requireMainAdmin, async (req, res) => {
+  try {
+    const outcome = await evolvingWorld.restoreSnapshot(String(req.params.id || ''));
+    res.status(outcome.ok ? 200 : 400).json({
+      success: outcome.ok,
+      ...outcome,
+      state: evolvingWorld.getState(),
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Snapshot restore failed.' });
+  }
+});
+
+app.put('/api/world-evolving/goals', requireMainAdmin, (req, res) => {
+  const raw = Array.isArray(req.body?.goals) ? req.body.goals : [];
+  const memory = evolvingWorld.updateGoals(raw);
+  res.json({ success: true, memory, state: evolvingWorld.getState() });
+});
+
+// ----------------------------------------------------
 // 10A-4. BOOK SERIES, ILLUSTRATIONS & UNIVERSE STUDIO ROUTES
 // ----------------------------------------------------
 app.get('/api/book-series/state', (_req, res) => {
@@ -2666,25 +3499,47 @@ app.get('/api/book-series/art/:filename', (req, res) => {
   return res.sendFile(resolved);
 });
 
-app.patch('/api/book-series/meta', requireAuth, (req, res) => {
+app.patch('/api/book-series/meta', requireMainAdmin, (req, res) => {
   const next = bookSeries.updateSeriesMeta(req.body || {});
   res.json({ success: true, bookSeries: next });
 });
 
-app.post('/api/book-series/chapters', requireAuth, async (req, res) => {
+app.post('/api/book-series/chapters', requireMainAdmin, async (req, res) => {
   try {
     const body = req.body || {};
     if (!body.title || !body.content) {
       return res.status(400).json({ error: 'Chapter title and content are required.' });
     }
     const result = await bookSeries.saveChapter(body);
+    try {
+      db.addMemory({
+        content: `[Book ${result.chapter.bookNumber} Update] Saved Chapter ${result.chapter.chapterNumber}: "${result.chapter.title}" (${result.chapter.wordCount} words).`,
+        category: 'project_decision',
+        source: 'Saga Studio',
+        sourceType: 'user_statement',
+        approved: true,
+        tags: ['book-series', 'chapter-update'],
+        importance: 4,
+      });
+    } catch {
+      // ignore memory write error
+    }
+    notifyLiveAppUpdate(
+      `Book ${result.chapter.bookNumber} Chapter ${result.chapter.chapterNumber} ("${result.chapter.title}") saved`,
+      {
+        codeRebuildRequired: true,
+        bookUpdated: true,
+        memoriesUpdated: true,
+        sourceLabel: 'Saga Studio',
+      }
+    );
     res.json({ success: true, bookSeries: result.state, chapter: result.chapter });
   } catch (err: any) {
     res.status(400).json({ error: err?.message || 'Failed to save chapter.' });
   }
 });
 
-app.post('/api/book-series/chapters/batch-import', requireAuth, async (req, res) => {
+app.post('/api/book-series/chapters/batch-import', requireMainAdmin, async (req, res) => {
   try {
     const chapters = Array.isArray(req.body?.chapters) ? req.body.chapters : [];
     const learnVoice = req.body?.learnVoice !== false;
@@ -2692,14 +3547,25 @@ app.post('/api/book-series/chapters/batch-import', requireAuth, async (req, res)
       return res.status(400).json({ error: 'Provide at least one chapter to import.' });
     }
     const result = await bookSeries.batchImportChapters(chapters, learnVoice);
-    res.json({ success: true, bookSeries: result.state, importedCount: result.importedCount });
+    notifyLiveAppUpdate(`Imported ${result.importedCount} chapter(s) into Book Series`, {
+      codeRebuildRequired: true,
+      bookUpdated: true,
+      memoriesUpdated: true,
+      sourceLabel: 'Saga Batch Import',
+    });
+    res.json({
+      success: true,
+      bookSeries: result.state,
+      importedCount: result.importedCount,
+      importedChapters: result.importedChapters,
+    });
   } catch (err: any) {
     res.status(400).json({ error: err?.message || 'Batch chapter import failed.' });
   }
 });
 
-app.post('/api/book-series/chapters/draft', requireAuth, async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'writing_studio', 'Draft Book Chapter');
+app.post('/api/book-series/chapters/draft', requireMainAdmin, async (req, res) => {
+  const creditGate = await enforceAiCredits(req, res, 'studio_build', 'Draft Book Chapter');
   if (!creditGate.ok) return;
   try {
     const body = req.body || {};
@@ -2707,19 +3573,48 @@ app.post('/api/book-series/chapters/draft', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Chapter title and direction are required.' });
     }
     const result = await bookSeries.draftChapterWithZaric(body);
+    try {
+      db.addMemory({
+        content: `[Book ${result.chapter.bookNumber} Drafted] Chapter ${result.chapter.chapterNumber}: "${result.chapter.title}" (${result.chapter.wordCount} words).`,
+        category: 'project_decision',
+        source: 'Saga Chapter Drafter',
+        sourceType: 'user_statement',
+        approved: true,
+        tags: ['book-series', 'chapter-draft'],
+        importance: 4,
+      });
+    } catch {
+      // ignore memory write error
+    }
+    notifyLiveAppUpdate(
+      `Drafted Book ${result.chapter.bookNumber} Chapter ${result.chapter.chapterNumber}: "${result.chapter.title}"`,
+      {
+        codeRebuildRequired: true,
+        bookUpdated: true,
+        memoriesUpdated: true,
+        sourceLabel: 'Saga Chapter Drafter',
+      }
+    );
     res.json({ success: true, bookSeries: result.state, chapter: result.chapter });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'writing_studio', err?.message || 'Chapter draft error');
-    res.status(500).json({ error: err?.message || 'Chapter draft failed.' });
+    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'studio_build', err?.message || 'Chapter draft error');
+    const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
+    res.status(status).json({ error: geminiQuotaGuard.formatReadableError(err, 'Chapter draft failed.') });
   }
 });
 
-app.delete('/api/book-series/chapters/:id', requireAuth, (req, res) => {
+app.delete('/api/book-series/chapters/:id', requireMainAdmin, (req, res) => {
   const next = bookSeries.deleteChapter(req.params.id);
+  notifyLiveAppUpdate(`Removed chapter ${req.params.id} from Book Series`, {
+    codeRebuildRequired: false,
+    bookUpdated: true,
+    memoriesUpdated: false,
+    sourceLabel: 'Saga Studio',
+  });
   res.json({ success: true, bookSeries: next });
 });
 
-app.post('/api/book-series/chapters/:id/plan-art', requireAuth, async (req, res) => {
+app.post('/api/book-series/chapters/:id/plan-art', requireMainAdmin, async (req, res) => {
   try {
     const result = await bookSeries.planIllustrationsForChapter({
       chapterId: req.params.id,
@@ -2732,7 +3627,7 @@ app.post('/api/book-series/chapters/:id/plan-art', requireAuth, async (req, res)
   }
 });
 
-app.post('/api/book-series/chapters/:id/slot', requireAuth, (req, res) => {
+app.post('/api/book-series/chapters/:id/slot', requireMainAdmin, (req, res) => {
   try {
     const result = bookSeries.addOrUpdateIllustrationSlot({
       chapterId: req.params.id,
@@ -2744,7 +3639,7 @@ app.post('/api/book-series/chapters/:id/slot', requireAuth, (req, res) => {
   }
 });
 
-app.delete('/api/book-series/chapters/:id/slots/:slotId', requireAuth, (req, res) => {
+app.delete('/api/book-series/chapters/:id/slots/:slotId', requireMainAdmin, (req, res) => {
   try {
     const next = bookSeries.deleteIllustrationSlot(req.params.id, req.params.slotId);
     res.json({ success: true, bookSeries: next });
@@ -2753,8 +3648,8 @@ app.delete('/api/book-series/chapters/:id/slots/:slotId', requireAuth, (req, res
   }
 });
 
-app.post('/api/book-series/chapters/:id/generate-art', requireAuth, async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'writing_studio', 'Generate Book Illustration');
+app.post('/api/book-series/chapters/:id/generate-art', requireMainAdmin, async (req, res) => {
+  const creditGate = await enforceAiCredits(req, res, 'image', 'Generate Book Illustration');
   if (!creditGate.ok) return;
   try {
     const { slotId, customPrompt, aspectRatio, characterIds, outfitOverride, sceneryOverride } = req.body || {};
@@ -2772,12 +3667,15 @@ app.post('/api/book-series/chapters/:id/generate-art', requireAuth, async (req, 
     });
     res.json({ success: true, bookSeries: result.state, chapter: result.chapter, slot: result.slot });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'writing_studio', err?.message || 'Illustration error');
-    res.status(500).json({ error: err?.message || 'Failed to generate illustration.' });
+    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'image', err?.message || 'Illustration error');
+    const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
+    res.status(status).json({
+      error: geminiQuotaGuard.formatReadableError(err, 'Failed to generate illustration.'),
+    });
   }
 });
 
-app.post('/api/book-series/chapters/:id/upload-art', requireAuth, (req, res) => {
+app.post('/api/book-series/chapters/:id/upload-art', requireMainAdmin, (req, res) => {
   try {
     const { slotId, dataUrl, caption, characterIds } = req.body || {};
     if (!slotId || !dataUrl) {
@@ -2796,14 +3694,87 @@ app.post('/api/book-series/chapters/:id/upload-art', requireAuth, (req, res) => 
   }
 });
 
-app.patch('/api/book-series/anchors/:id', requireAuth, (req, res) => {
+app.post('/api/book-series/illustrate-chapters', requireMainAdmin, async (req, res) => {
   try {
     const body = req.body || {};
+    const result = await bookSeries.illustrateChaptersBatch({
+      chapterIds: Array.isArray(body.chapterIds) ? body.chapterIds : undefined,
+      bookNumber: typeof body.bookNumber === 'number' ? body.bookNumber : undefined,
+      everyNPages: typeof body.everyNPages === 'number' ? body.everyNPages : undefined,
+      aspectRatio: body.aspectRatio,
+      maxImages: typeof body.maxImages === 'number' ? body.maxImages : 6,
+    });
+    if (result.generatedCount > 0 || result.plannedChaptersCount > 0) {
+      notifyLiveAppUpdate(
+        `Zaric planned ${result.plannedChaptersCount} chapter(s) & rendered ${result.generatedCount} illustration(s)`,
+        {
+          codeRebuildRequired: false,
+          bookUpdated: true,
+          memoriesUpdated: false,
+          sourceLabel: 'Saga Illustrator',
+        }
+      );
+    }
+    res.json({
+      success: true,
+      bookSeries: result.state,
+      plannedChaptersCount: result.plannedChaptersCount,
+      generatedCount: result.generatedCount,
+      remainingMissingCount: result.remainingMissingCount,
+      quotaExhausted: result.quotaExhausted,
+      errors: result.errors,
+    });
+  } catch (err: any) {
+    const status = err?.status === 429 || /429|RESOURCE_EXHAUSTED|quota/i.test(err?.message || '') ? 429 : 400;
+    res.status(status).json({ error: err?.message || 'Batch chapter illustration failed.' });
+  }
+});
+
+app.post('/api/book-series/publish/epub', (req, res) => {
+  try {
+    const isAdminReq = isMainAdminRequest(req);
+    const out = bookSeries.publishEpub(req.body || {}, isAdminReq);
+    res.setHeader('Content-Type', 'application/epub+zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${out.filename}"`);
+    res.setHeader('X-Book-Chapters', String(out.chapterCount));
+    res.setHeader('X-Book-Images', String(out.imageCount));
+    res.send(out.buffer);
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Failed to publish EPUB eBook.' });
+  }
+});
+
+app.post('/api/book-series/publish/pdf', async (req, res) => {
+  try {
+    const isAdminReq = isMainAdminRequest(req);
+    const out = await bookSeries.publishPdf(req.body || {}, isAdminReq);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${out.filename}"`);
+    res.setHeader('X-Book-Chapters', String(out.chapterCount));
+    res.setHeader('X-Book-Images', String(out.imageCount));
+    res.setHeader('X-Book-Pages', String(out.pageCount));
+    res.send(out.buffer);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to publish PDF book.' });
+  }
+});
+
+app.patch('/api/book-series/anchors/:id', (req, res) => {
+  try {
+    const body = req.body || {};
+    const isAdminReq = isMainAdminRequest(req);
     const result = bookSeries.updateCharacterAnchorSpec(req.params.id, {
-      characterName: typeof body.characterName === 'string' ? body.characterName : undefined,
-      faceAndBodyLock: typeof body.faceAndBodyLock === 'string' ? body.faceAndBodyLock : undefined,
-      defaultWardrobe: typeof body.defaultWardrobe === 'string' ? body.defaultWardrobe : undefined,
-      lockedFromNote: typeof body.lockedFromNote === 'string' ? body.lockedFromNote : undefined,
+      characterName: isAdminReq && typeof body.characterName === 'string' ? body.characterName : undefined,
+      faceAndBodyLock: isAdminReq && typeof body.faceAndBodyLock === 'string' ? body.faceAndBodyLock : undefined,
+      defaultWardrobe: isAdminReq && typeof body.defaultWardrobe === 'string' ? body.defaultWardrobe : undefined,
+      preferredPose:
+        body.preferredPose === 'standing' || body.preferredPose === 'running' || body.preferredPose === 'combat'
+          ? body.preferredPose
+          : undefined,
+      moodKeywords: Array.isArray(body.moodKeywords) ? body.moodKeywords : undefined,
+      paletteTheme: typeof body.paletteTheme === 'string' ? body.paletteTheme : undefined,
+      paletteColors: Array.isArray(body.paletteColors) ? body.paletteColors : undefined,
+      lockedFromNote: isAdminReq && typeof body.lockedFromNote === 'string' ? body.lockedFromNote : undefined,
     });
     res.json({ success: true, bookSeries: result.state, anchor: result.anchor });
   } catch (err: any) {
@@ -2811,8 +3782,8 @@ app.patch('/api/book-series/anchors/:id', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/book-series/anchors/generate', requireAuth, async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'writing_studio', 'Character Continuity Portrait');
+app.post('/api/book-series/anchors/generate', async (req, res) => {
+  const creditGate = await enforceAiCredits(req, res, 'image', 'Character Continuity Portrait');
   if (!creditGate.ok) return;
   try {
     const body = req.body || {};
@@ -2822,8 +3793,15 @@ app.post('/api/book-series/anchors/generate', requireAuth, async (req, res) => {
       outfitOverride: typeof body.outfitOverride === 'string' ? body.outfitOverride : undefined,
       sceneryOverride: typeof body.sceneryOverride === 'string' ? body.sceneryOverride : undefined,
       customPrompt: typeof body.customPrompt === 'string' ? body.customPrompt : undefined,
+      pose:
+        body.pose === 'standing' || body.pose === 'running' || body.pose === 'combat'
+          ? body.pose
+          : undefined,
+      moodKeywords: Array.isArray(body.moodKeywords) ? body.moodKeywords : undefined,
+      paletteTheme: typeof body.paletteTheme === 'string' ? body.paletteTheme : undefined,
+      paletteColors: Array.isArray(body.paletteColors) ? body.paletteColors : undefined,
       aspectRatio: body.aspectRatio,
-      lockAsFirst: Boolean(body.lockAsFirst),
+      lockAsFirst: Boolean(body.lockAsFirst) && isMainAdminRequest(req),
     });
     res.json({
       success: true,
@@ -2833,12 +3811,25 @@ app.post('/api/book-series/anchors/generate', requireAuth, async (req, res) => {
       lockedAsCanonical: result.lockedAsCanonical,
     });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'writing_studio', err?.message || 'Character anchor generation error');
-    res.status(500).json({ error: err?.message || 'Failed to generate character portrait.' });
+    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'image', err?.message || 'Character anchor generation error');
+    const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
+    res.status(status).json({
+      error: geminiQuotaGuard.formatReadableError(err, 'Failed to generate character portrait.'),
+    });
   }
 });
 
-app.post('/api/book-series/anchors/upload', requireAuth, (req, res) => {
+app.post('/api/book-series/anchors/generate-missing', requireMainAdmin, async (req, res) => {
+  try {
+    const limit = typeof req.body?.limit === 'number' ? req.body.limit : 4;
+    const result = await bookSeries.generateMissingCharacterPortraits(limit);
+    res.json({ success: true, bookSeries: result.state, generatedIds: result.generatedIds, errors: result.errors });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Batch character portrait generation failed.' });
+  }
+});
+
+app.post('/api/book-series/anchors/upload', requireMainAdmin, (req, res) => {
   try {
     const body = req.body || {};
     if (!body.dataUrl) {
@@ -2857,7 +3848,7 @@ app.post('/api/book-series/anchors/upload', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/book-series/anchors/lock-from-slot', requireAuth, (req, res) => {
+app.post('/api/book-series/anchors/lock-from-slot', requireMainAdmin, (req, res) => {
   try {
     const body = req.body || {};
     if (!body.anchorId || !body.imageUrl) {
@@ -2875,7 +3866,7 @@ app.post('/api/book-series/anchors/lock-from-slot', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/book-series/extract-universe', requireAuth, async (req, res) => {
+app.post('/api/book-series/extract-universe', requireMainAdmin, async (req, res) => {
   try {
     const result = await bookSeries.extractUniverseFromChapters(req.body || {});
     res.json({
@@ -2889,7 +3880,7 @@ app.post('/api/book-series/extract-universe', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/book-series/universe', requireAuth, (req, res) => {
+app.post('/api/book-series/universe', requireMainAdmin, (req, res) => {
   try {
     const body = req.body || {};
     if (!body.name || !body.category) {
@@ -2911,7 +3902,7 @@ app.post('/api/book-series/universe', requireAuth, (req, res) => {
   }
 });
 
-app.delete('/api/book-series/universe/:id', requireAuth, (req, res) => {
+app.delete('/api/book-series/universe/:id', requireMainAdmin, (req, res) => {
   const next = bookSeries.deleteUniverseEntry(req.params.id);
   res.json({ success: true, bookSeries: next });
 });
@@ -3434,6 +4425,7 @@ async function runRaMcpTurn(message: string, sessionId = 'default'): Promise<{
     }
   );
   const toolsSummary = ToolRegistry.getToolsSummary();
+  const detectedCreativeGenre = CreativeWritingEngine.detectCreativeGenreFromChat(message);
   let systemPromptCompiled = compileSystemPrompt(
     identity,
     'general',
@@ -3443,11 +4435,9 @@ async function runRaMcpTurn(message: string, sessionId = 'default'): Promise<{
       injectLoreBible: brainDecision.injectLoreBible,
       brainDirective: brainDecision.brainDirective,
       activePersona: db.getActivePersona(),
+      isCreativeDraft: Boolean(detectedCreativeGenre),
     }
   );
-  const detectedCreativeGenre = brainDecision.injectLoreBible
-    ? CreativeWritingEngine.detectCreativeGenreFromChat(message)
-    : null;
   if (detectedCreativeGenre) {
     systemPromptCompiled += `\n\n${CreativeWritingEngine.compileAdaptivePromptBlock(detectedCreativeGenre)}`;
   }
@@ -3982,19 +4972,36 @@ async function transcribeAudioInput(
     ],
   };
 
-  let usedModel = 'gemini-3.5-transcribe';
-  let response;
-  try {
-    response = await ai.models.generateContent({
-      model: usedModel,
-      contents: transcribeContents,
-    });
-  } catch {
-    usedModel = 'gemini-4-hydrogen';
-    response = await ai.models.generateContent({
-      model: usedModel,
-      contents: transcribeContents,
-    });
+  const transcribeCandidates = geminiQuotaGuard.pickPreferredModels([
+    'gemini-3.5-transcribe',
+    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen',
+  ]);
+  if (transcribeCandidates.length === 0) {
+    throw new Error(
+      geminiQuotaGuard.getCooldownNotice(['gemini-3.5-transcribe', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen'])
+    );
+  }
+
+  let usedModel = transcribeCandidates[0];
+  let response: any = null;
+  let lastTranscribeErr: unknown = null;
+  for (const candidate of transcribeCandidates) {
+    try {
+      usedModel = candidate;
+      response = await ai.models.generateContent({
+        model: candidate,
+        contents: transcribeContents,
+      });
+      break;
+    } catch (mErr: any) {
+      lastTranscribeErr = mErr;
+      geminiQuotaGuard.recordQuotaError(candidate, mErr);
+    }
+  }
+
+  if (!response) {
+    throw new Error(geminiQuotaGuard.formatReadableError(lastTranscribeErr, 'Audio transcription failed.'));
   }
 
   return {
@@ -4018,111 +5025,70 @@ app.post('/api/ai/transcribe', async (req, res) => {
       simulated: result.simulated,
     });
   } catch (err: any) {
-    console.error('[Audio Transcription Error]:', err.message);
-    res.status(500).json({ error: err.message, model: 'gemini-3.5-transcribe' });
+    const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
+    console.error('[Audio Transcription Error]:', geminiQuotaGuard.formatReadableError(err));
+    res.status(status).json({
+      error: geminiQuotaGuard.formatReadableError(err, 'Audio transcription failed.'),
+      model: 'gemini-3.5-transcribe',
+    });
   }
 });
 
 // ----------------------------------------------------
-// 10. LYRIA MUSIC GENERATION (lyria-3-clip-preview / lyria-3-pro-preview)
+// 10. PROCEDURAL SOUNDTRACK SYNTHESIS (Zero-Paid-API WAV Generator)
 // ----------------------------------------------------
 app.post('/api/ai/music', async (req, res) => {
   const { prompt, mode } = req.body;
-  const creditGate = await enforceAiCredits(req, res, 'music', 'Lyria Music generation');
+  const creditGate = await enforceAiCredits(req, res, 'music', 'Soundtrack synthesis');
   if (!creditGate.ok) return;
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  const model = mode === 'pro' ? 'lyria-3-pro-preview' : 'lyria-3-clip-preview';
+  const model = mode === 'pro' ? 'zaric-procedural-synth-pro' : 'zaric-procedural-synth';
+  // Zero-dependency mathematical audio synthesis (generates a melodic 8-second 44.1kHz WAV track)
+  const sampleRate = 44100;
+  const durationSec = 8;
+  const numSamples = sampleRate * durationSec;
+  const buffer = Buffer.alloc(44 + numSamples * 2);
 
-  if (!apiKey) {
-    // Zero-dependency mathematical audio synthesis fallback when offline/preview
-    // Generates a melodic 8-second 44.1kHz WAV track
-    const sampleRate = 44100;
-    const durationSec = 8;
-    const numSamples = sampleRate * durationSec;
-    const buffer = Buffer.alloc(44 + numSamples * 2);
+  // Write WAV Header
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + numSamples * 2, 4);
+  buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20); // PCM
+  buffer.writeUInt16LE(1, 22); // Mono
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(numSamples * 2, 40);
 
-    // Write WAV Header
-    buffer.write('RIFF', 0);
-    buffer.writeUInt32LE(36 + numSamples * 2, 4);
-    buffer.write('WAVE', 8);
-    buffer.write('fmt ', 12);
-    buffer.writeUInt32LE(16, 16);
-    buffer.writeUInt16LE(1, 20); // PCM
-    buffer.writeUInt16LE(1, 22); // Mono
-    buffer.writeUInt32LE(sampleRate, 24);
-    buffer.writeUInt32LE(sampleRate * 2, 28);
-    buffer.writeUInt16LE(2, 32);
-    buffer.writeUInt16LE(16, 34);
-    buffer.write('data', 36);
-    buffer.writeUInt32LE(numSamples * 2, 40);
-
-    // Procedural synthesizer: Arpeggiated solar chords (A minor / Solar pentatonic)
-    const notes = [220, 261.63, 329.63, 392.00, 440, 523.25];
-    for (let i = 0; i < numSamples; i++) {
-      const t = i / sampleRate;
-      const noteIdx = Math.floor(t * 3) % notes.length;
-      const freq = notes[noteIdx];
-      const envelope = Math.max(0, 1 - (t % 0.33) * 2.5);
-      const bass = Math.sin(2 * Math.PI * 110 * t) * 0.25;
-      const lead = Math.sin(2 * Math.PI * freq * t) * envelope * 0.4;
-      const chime = Math.sin(2 * Math.PI * freq * 2 * t) * envelope * 0.15;
-      const sample = Math.max(-1, Math.min(1, bass + lead + chime));
-      const intSample = Math.floor(sample * 32767);
-      buffer.writeInt16LE(intSample, 44 + i * 2);
-    }
-
-    const audioDataUrl = `data:audio/wav;base64,${buffer.toString('base64')}`;
-    return res.json({
-      success: true,
-      audioDataUrl,
-      lyrics: `[Procedural Solar Synth Track]\nTheme: ${prompt || 'Ambient Space Overture'}\nLength: 8s`,
-      model,
-      simulated: true,
-    });
+  // Procedural synthesizer: Arpeggiated solar chords (A minor / Solar pentatonic)
+  const notes = mode === 'pro'
+    ? [220, 261.63, 329.63, 392.00, 440, 523.25, 659.25]
+    : [220, 261.63, 329.63, 392.00, 440, 523.25];
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const noteIdx = Math.floor(t * 3) % notes.length;
+    const freq = notes[noteIdx];
+    const envelope = Math.max(0, 1 - (t % 0.33) * 2.5);
+    const bass = Math.sin(2 * Math.PI * 110 * t) * 0.25;
+    const lead = Math.sin(2 * Math.PI * freq * t) * envelope * 0.4;
+    const chime = Math.sin(2 * Math.PI * freq * 2 * t) * envelope * 0.15;
+    const sample = Math.max(-1, Math.min(1, bass + lead + chime));
+    const intSample = Math.floor(sample * 32767);
+    buffer.writeInt16LE(intSample, 44 + i * 2);
   }
 
-  try {
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey });
-
-    const response = await ai.models.generateContentStream({
-      model,
-      contents: prompt || 'Generate a cinematic, atmospheric science fiction orchestral soundtrack.',
-    });
-
-    const audioChunks: Buffer[] = [];
-    let lyrics = '';
-    let mimeType = 'audio/mpeg';
-
-    for await (const chunk of response) {
-      const parts = chunk.candidates?.[0]?.content?.parts;
-      if (!parts) continue;
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          if (audioChunks.length === 0 && part.inlineData.mimeType) {
-            mimeType = part.inlineData.mimeType;
-          }
-          audioChunks.push(Buffer.from(part.inlineData.data, 'base64'));
-        }
-        if (part.text) {
-          lyrics += part.text;
-        }
-      }
-    }
-
-    const audioBase64 = Buffer.concat(audioChunks).toString('base64');
-    return res.json({
-      success: true,
-      audioDataUrl: `data:${mimeType};base64,${audioBase64}`,
-      lyrics,
-      model,
-    });
-  } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'music', err?.message || 'Error');
-    console.error('[Lyria Music Error]:', err.message);
-    res.status(500).json({ error: err.message, model });
-  }
+  const audioDataUrl = `data:audio/wav;base64,${buffer.toString('base64')}`;
+  return res.json({
+    success: true,
+    audioDataUrl,
+    lyrics: `[Procedural Zaric Synth Track]\nTheme: ${prompt || 'Ambient Companion Overture'}\nLength: 8s`,
+    model,
+    simulated: true,
+  });
 });
 
 // ----------------------------------------------------
@@ -4134,7 +5100,7 @@ app.get('/api/health', (req, res) => {
     status: 'online',
     system: 'Ra Autonomous Solar Core v2',
     unityBridge: 'active',
-    activeModels: ['gemini-3.8-flash', 'gemini-4-argon', 'gemini-3.5-transcribe', 'gemini-omni-1.2-flash', 'lyria-3-clip-preview'],
+    activeModels: ['gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3.5-transcribe', 'gemini-3.8-flash-lite-tts', 'zaric-procedural-synth'],
     serverTimestamp: new Date().toISOString(),
     bootId: SERVER_BOOT_ID,
     startedAt: SERVER_STARTED_AT,
@@ -4756,15 +5722,18 @@ async function handleSiriAsk(
   const retrieved = MemoryRetriever.retrieveRelevantMemories(query, '', memoryBudget);
   const toolsSummary = ToolRegistry.getToolsSummary();
 
+  const detectedCreativeGenre = CreativeWritingEngine.detectCreativeGenreFromChat(query);
   let systemPromptCompiled = compileSystemPrompt(
     identity,
     'general',
     retrieved.formattedContextText,
     toolsSummary,
-    { activePersona: db.getActivePersona() }
+    {
+      activePersona: db.getActivePersona(),
+      isCreativeDraft: Boolean(detectedCreativeGenre),
+    }
   );
 
-  const detectedCreativeGenre = CreativeWritingEngine.detectCreativeGenreFromChat(query);
   if (detectedCreativeGenre) {
     systemPromptCompiled += `\n\n${CreativeWritingEngine.compileAdaptivePromptBlock(detectedCreativeGenre)}`;
   }
@@ -4876,6 +5845,7 @@ app.post('/api/siri/ask', async (req, res) => {
     const result = await handleSiriAsk(rawQuery, {
       saveToSession: req.body?.saveToSession !== false,
     });
+    zaricBrain.updateSiriSyncStatus({ deviceLabel: 'iPhone Siri Shortcut', connected: true });
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -4889,13 +5859,14 @@ app.get('/api/siri/ask', async (req, res) => {
       return res.status(400).json({ error: 'Pass ?q=your+question to test Siri ask.' });
     }
     const result = await handleSiriAsk(rawQuery, { saveToSession: req.query.save !== 'false' });
+    zaricBrain.updateSiriSyncStatus({ deviceLabel: 'iPhone Siri Shortcut', connected: true });
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.get('/api/ios/kit-preview', (req, res) => {
+app.get('/api/ios/kit-preview', requireMainAdmin, (req, res) => {
   const customUrl = typeof req.query.serverUrl === 'string' && req.query.serverUrl.trim()
     ? req.query.serverUrl.trim()
     : getRequestBaseUrl(req);
@@ -4906,7 +5877,7 @@ app.get('/api/ios/kit-preview', (req, res) => {
   });
 });
 
-app.get('/api/ios/scriptable-widget.js', (req, res) => {
+app.get('/api/ios/scriptable-widget.js', requireMainAdmin, (req, res) => {
   const customUrl = typeof req.query.serverUrl === 'string' && req.query.serverUrl.trim()
     ? req.query.serverUrl.trim()
     : getRequestBaseUrl(req);
@@ -4916,7 +5887,7 @@ app.get('/api/ios/scriptable-widget.js', (req, res) => {
   res.send(script);
 });
 
-app.get('/api/ios/native-kit.zip', (req, res) => {
+app.get('/api/ios/native-kit.zip', requireMainAdmin, (req, res) => {
   const customUrl = typeof req.query.serverUrl === 'string' && req.query.serverUrl.trim()
     ? req.query.serverUrl.trim()
     : getRequestBaseUrl(req);
@@ -4930,7 +5901,7 @@ app.get('/api/ios/native-kit.zip', (req, res) => {
   ];
   const zipBuf = buildZipBuffer(entries);
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', 'attachment; filename="Ra-iOS-Widget-Siri-Kit.zip"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Zaric-iOS-Widget-Siri-Kit.zip"');
   res.send(zipBuf);
 });
 
@@ -5034,6 +6005,7 @@ app.put('/api/ios/voice-profile', (req, res) => {
   }
 
   const updated = db.updateVoiceProfile(patch);
+  zaricBrain.updateSiriSyncStatus({ deviceLabel: 'Siri Voice Kit Config', connected: true });
   res.json({ success: true, voiceProfile: updated });
 });
 
@@ -5116,14 +6088,32 @@ app.post('/api/ai/voice-turn', async (req, res) => {
     const activeVoicePersona = db.getActivePersona(
       typeof req.body?.personaId === 'string' ? req.body.personaId : undefined
     );
+    const voiceBrainDecision = zaricBrain.processTurn({
+      userMessage: userText,
+      recentMessages: conv.messages.slice(-6).map(m => ({
+        role: m.sender === 'ra' ? ('assistant' as const) : ('user' as const),
+        content: m.content,
+      })),
+      taskMode: 'general',
+      hasImageAttachment: false,
+      explicitWebSearch: shouldPerformWebSearch(userText, grounding?.search !== false),
+      explicitMapsGrounding: Boolean(grounding?.maps),
+      activePersonaId: activeVoicePersona?.id,
+      activePersonaName: activeVoicePersona?.name,
+    });
+    const detectedCreativeGenre = CreativeWritingEngine.detectCreativeGenreFromChat(userText);
     let systemPromptCompiled = compileSystemPrompt(
       identity,
       'general',
       retrieved.formattedContextText,
       toolsSummary,
-      { activePersona: activeVoicePersona }
+      {
+        injectLoreBible: voiceBrainDecision.injectLoreBible,
+        brainDirective: voiceBrainDecision.brainDirective,
+        activePersona: activeVoicePersona,
+        isCreativeDraft: Boolean(detectedCreativeGenre),
+      }
     );
-    const detectedCreativeGenre = CreativeWritingEngine.detectCreativeGenreFromChat(userText);
     if (detectedCreativeGenre) {
       systemPromptCompiled += `\n\n${CreativeWritingEngine.compileAdaptivePromptBlock(detectedCreativeGenre)}`;
     }
@@ -5171,6 +6161,17 @@ app.post('/api/ai/voice-turn', async (req, res) => {
 
     const parsedVoiceUi = extractRaUiActions(adapterResponse.content);
     const cleanVoiceReply = parsedVoiceUi.cleanedText || adapterResponse.content;
+
+    zaricBrain.recordOutcome({
+      traceId: voiceBrainDecision.traceId,
+      userMessage: userText,
+      assistantReply: cleanVoiceReply,
+      memoriesSuppliedCount: retrieved.suppliedMemories.length,
+      webSearchUsed: Boolean(adapterResponse.groundingSources?.length || useSearch),
+      latencyMs: adapterResponse.latencyMs,
+      tokensUsed: adapterResponse.tokensUsed?.totalTokens,
+      modelUsed: adapterResponse.modelId,
+    });
 
     db.addMessageToConversation(conv.id, {
       id: `msg-${Date.now()}-vr`,
@@ -5275,10 +6276,17 @@ app.get('/api/ios/ra-assistant.mobileconfig', (req, res) => {
   } catch {
     iconBase64 = undefined;
   }
-  const profileXml = buildAppleMobileConfigProfile(customUrl, iconBase64);
+  const profileXml = buildAppleMobileConfigProfile(customUrl, iconBase64, {
+    displayName: 'Zaric AI iPhone Companion',
+    label: 'Zaric',
+    organization: 'Zaric AI',
+    profileDescription:
+      'Installs Zaric AI onto your iPhone Home Screen alongside Ra with a distinct Zaric emblem, launch splash screen, and low-power connection continuity.',
+    identifierSuffix: 'companion',
+  });
   const signed = signMobileConfigXml(profileXml);
   res.setHeader('Content-Type', 'application/x-apple-aspen-config');
-  res.setHeader('Content-Disposition', 'attachment; filename="Ra-iPhone-Assistant.mobileconfig"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Zaric-iPhone-App.mobileconfig"');
   res.setHeader('X-Ra-Profile-Signed', signed.signed ? signed.mode : 'unsigned');
   res.send(signed.buffer);
 });
@@ -5370,23 +6378,157 @@ app.get('/api/ios/owner-profile.mobileconfig', (req, res) => {
     iconBase64 = undefined;
   }
 
-  const uuidSeed = crypto.createHash('md5').update(profile.id).digest('hex').slice(0, 8);
+  const uuidSeed = crypto.createHash('md5').update(`zaric-${profile.id}`).digest('hex').slice(0, 8);
   const profileXml = buildAppleMobileConfigProfile(entry.serverUrl, iconBase64, {
     launchPath: `/?device_pair=${encodeURIComponent(pairingToken)}`,
-    displayName: `Ra AI Owner (${profile.deviceLabel})`,
-    label: 'Ra AI',
-    organization: 'Ra Persistent AI',
-    profileDescription: `Signed Owner Profile for ${profile.deviceLabel}. Installs Ra AI onto your Home Screen with paired Admin login.`,
-    identifierSuffix: `owner.${profile.id}`,
+    displayName: `Zaric AI Owner (${profile.deviceLabel})`,
+    label: 'Zaric',
+    organization: 'Zaric AI',
+    profileDescription: `Signed Owner Profile for ${profile.deviceLabel}. Installs Zaric AI onto your Home Screen alongside Ra with paired Admin login.`,
+    identifierSuffix: `zaric.owner.${profile.id}`,
     uuidSeed,
   });
 
   const signed = signMobileConfigXml(profileXml);
   const safeFilename = profile.deviceLabel.replace(/[^a-zA-Z0-9_-]/g, '-');
   res.setHeader('Content-Type', 'application/x-apple-aspen-config');
-  res.setHeader('Content-Disposition', `attachment; filename="Ra-Owner-${safeFilename}.mobileconfig"`);
+  res.setHeader('Content-Disposition', `attachment; filename="Zaric-Owner-${safeFilename}.mobileconfig"`);
   res.setHeader('X-Ra-Profile-Signed', signed.signed ? signed.mode : 'unsigned');
   res.send(signed.buffer);
+});
+
+app.post('/api/ios/phone-profile-code-ticket', requireMainAdmin, (req, res) => {
+  const now = Date.now();
+  for (const [k, v] of phoneProfileCodeTickets.entries()) {
+    if (v.expiresAt <= now) phoneProfileCodeTickets.delete(k);
+  }
+
+  const deviceLabel = String(req.body?.deviceLabel || 'Owner Phone').trim().slice(0, 60) || 'Owner Phone';
+  const rawUrl = typeof req.body?.serverUrl === 'string' ? req.body.serverUrl.trim() : '';
+  let serverUrl = getRequestBaseUrl(req);
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        serverUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname}`.replace(/\/+$/, '');
+      }
+    } catch {
+      // fall back to request base url
+    }
+  }
+  const includeData = req.body?.includeData !== false;
+
+  const ticket = crypto.randomBytes(18).toString('hex');
+  phoneProfileCodeTickets.set(ticket, {
+    deviceLabel,
+    serverUrl,
+    includeData,
+    expiresAt: now + 180 * 1000,
+  });
+
+  res.json({
+    success: true,
+    ticket,
+    downloadPath: `/api/ios/phone-profile-and-code.zip?ticket=${encodeURIComponent(ticket)}`,
+  });
+});
+
+app.get('/api/ios/phone-profile-and-code.zip', (req, res) => {
+  const ticket = String(req.query.ticket || '').trim();
+  const entry = ticket ? phoneProfileCodeTickets.get(ticket) : undefined;
+  if (!entry || entry.expiresAt <= Date.now()) {
+    if (ticket) phoneProfileCodeTickets.delete(ticket);
+    return res.status(403).send('Phone Profile + Code export link expired or invalid. Generate a new download from Phone & External PWA.');
+  }
+  phoneProfileCodeTickets.delete(ticket);
+
+  try {
+    const { profile, pairingToken } = db.createIosPairedProfile(entry.deviceLabel);
+    let iconBase64: string | undefined;
+    try {
+      const iconPath = path.resolve(process.cwd(), 'public', 'apple-touch-icon.png');
+      if (fs.existsSync(iconPath)) {
+        iconBase64 = fs.readFileSync(iconPath).toString('base64');
+      }
+    } catch {
+      iconBase64 = undefined;
+    }
+
+    const uuidSeed = crypto.createHash('md5').update(`zaric-${profile.id}`).digest('hex').slice(0, 8);
+    const ownerProfileXml = buildAppleMobileConfigProfile(entry.serverUrl, iconBase64, {
+      launchPath: `/?device_pair=${encodeURIComponent(pairingToken)}`,
+      displayName: `Zaric AI Owner (${profile.deviceLabel})`,
+      label: 'Zaric',
+      organization: 'Zaric AI',
+      profileDescription: `Signed Owner Profile for ${profile.deviceLabel}. Opens Zaric External PWA at ${entry.serverUrl} with paired Admin access.`,
+      identifierSuffix: `zaric.owner.${profile.id}`,
+      uuidSeed,
+    });
+    const companionProfileXml = buildAppleMobileConfigProfile(entry.serverUrl, iconBase64, {
+      displayName: 'Zaric AI External PWA Companion',
+      label: 'Zaric',
+      organization: 'Zaric AI',
+      profileDescription: `Installs Zaric External PWA (${entry.serverUrl}) onto your Home Screen alongside Ra.`,
+      identifierSuffix: 'companion',
+    });
+
+    const signedOwner = signMobileConfigXml(ownerProfileXml);
+    const signedCompanion = signMobileConfigXml(companionProfileXml);
+    const safeFilename = profile.deviceLabel.replace(/[^a-zA-Z0-9_-]/g, '-');
+
+    const extraEntries: Array<{ name: string; content: string | Buffer }> = [
+      {
+        name: `ios-profile/Zaric-Owner-${safeFilename}.mobileconfig`,
+        content: signedOwner.buffer,
+      },
+      {
+        name: 'ios-profile/Zaric-External-PWA-Companion.mobileconfig',
+        content: signedCompanion.buffer,
+      },
+      {
+        name: 'EXTERNAL_PWA_GUIDE.md',
+        content: `# Zaric External Standalone PWA + Phone Brain Guide
+
+Target External Host URL: ${entry.serverUrl}
+Paired Phone Label: ${profile.deviceLabel}
+
+## Why External PWA Instead of Cellular eSIM?
+Cellular eSIM profiles (GSMA eUICC) only hold carrier mobile network credentials—iOS and Android modems do not run JavaScript, Node.js, or AI apps inside a SIM chip. Installing this **External Standalone PWA** puts the entire Zaric interface on your Home Screen and gives your phone official command-brain control over live rewrites, tests, and deployments.
+
+## Move & Host the App Anywhere (Zero AI Studio Dependency)
+1. Deploy this folder to your own Google Cloud Run (\`./deploy-google-cloud.sh YOUR_GCP_PROJECT\`), Railway, Fly.io, or VPS.
+2. Open your live External PWA URL (\`${entry.serverUrl}\`) on your phone:
+   - **iPhone Safari**: Tap **Share -> Add to Home Screen** (or open \`ios-profile/Zaric-Owner-${safeFilename}.mobileconfig\` in Files -> Settings -> Profile Downloaded -> Install).
+   - **Android Chrome**: Tap **Install App** in the top header or **Add to Home screen**.
+3. **Test-Until-Working Gate**: Whenever you send a rewrite instruction from your phone, the built-in Self-Update engine writes candidate edits against a rollback backup, runs TypeScript verification, executes all automated system tests, and builds the bundle—auto-repairing failures until tests pass before making any live update official.
+`,
+      },
+    ];
+
+    try {
+      const caDer = getRootCaDerBuffer();
+      extraEntries.push({
+        name: 'ios-profile/Ra-Persistent-AI-Root-CA.cer',
+        content: caDer,
+      });
+    } catch {
+      // ignore if openssl unavailable
+    }
+
+    const pkg = exportStandaloneSovereignBundle({
+      includeData: entry.includeData,
+      serverUrl: entry.serverUrl,
+      deviceLabel: entry.deviceLabel,
+      extraEntries,
+      zipFileName: 'Zaric-External-PWA-And-Phone-Code.zip',
+    });
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${pkg.fileName}"`);
+    res.send(pkg.buffer);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to build External PWA + Phone code bundle.' });
+  }
 });
 
 app.post('/api/ios/paired-profiles/:id/revoke', requireMainAdmin, (req, res) => {
@@ -5425,9 +6567,19 @@ interface PhoneSyncRecord {
   updatedAt: string;
   sourceLabel: string;
   themeColor?: string;
+  externalPwaUrl?: string;
+  phoneIsBrain?: boolean;
   lastSummary: string;
   lastSelfUpdatePrompt?: string;
   codeRebuildRequired?: boolean;
+  lastTestVerification?: {
+    passed: boolean;
+    attempts: number;
+    maxAttempts: number;
+    passedTests?: number;
+    totalTests?: number;
+    message: string;
+  };
 }
 
 const PHONE_SYNC_FILE = path.resolve(__dirname, 'data', 'phone_sync_state.json');
@@ -5476,6 +6628,107 @@ function broadcastPhoneSyncEvent(eventName: string, payload: unknown) {
     }
   }
 }
+
+function notifyLiveAppUpdate(
+  summary: string,
+  opts: {
+    codeRebuildRequired?: boolean;
+    bookUpdated?: boolean;
+    memoriesUpdated?: boolean;
+    sourceLabel?: string;
+  } = {}
+) {
+  const nextRecord: PhoneSyncRecord = {
+    ...phoneSyncState,
+    revision: phoneSyncState.revision + 1,
+    updatedAt: new Date().toISOString(),
+    sourceLabel: opts.sourceLabel || 'Zaric <-> Ra Live Bridge',
+    lastSummary: summary,
+    codeRebuildRequired: Boolean(opts.codeRebuildRequired),
+  };
+  savePhoneSyncState(nextRecord);
+  broadcastPhoneSyncEvent(opts.codeRebuildRequired ? 'code_rebuild_required' : 'phone_update', {
+    sync: nextRecord,
+    bootId: SERVER_BOOT_ID,
+    bookUpdated: Boolean(opts.bookUpdated),
+    memoriesUpdated: Boolean(opts.memoriesUpdated),
+  });
+}
+
+updateBridge.setLiveHooks({
+  onMemoryAdd: input => {
+    try {
+      const saved = db.addMemory({
+        content: input.content,
+        category: input.category || 'project_decision',
+        source: input.source,
+        sourceType: 'user_statement',
+        approved: true,
+        tags: input.tags,
+        importance: input.importance || 4,
+      });
+      return { id: saved.id, content: saved.content };
+    } catch {
+      return null;
+    }
+  },
+  onChapterSave: async input => {
+    return bookSeries.saveChapter({
+      id: input.id,
+      bookNumber: input.bookNumber,
+      chapterNumber: input.chapterNumber,
+      title: input.title,
+      partLabel: input.partLabel,
+      povCharacter: input.povCharacter,
+      content: input.content,
+      learnVoice: input.learnVoice,
+    });
+  },
+  onRebuildClient: async () => {
+    try {
+      if (activeViteServer?.moduleGraph?.invalidateAll) {
+        activeViteServer.moduleGraph.invalidateAll();
+      }
+    } catch {
+      // ignore in production
+    }
+    if (process.env.NODE_ENV === 'production') {
+      const res = await selfArchitect.buildAndStageDeploy({
+        includeBuild: true,
+        willRestart: false,
+      });
+      return {
+        passed: res.status !== 'failed',
+        message: res.message,
+      };
+    }
+    return {
+      passed: true,
+      message: 'Live Vite module graph invalidated for immediate browser reload.',
+    };
+  },
+  onBroadcastLiveUpdate: input => {
+    notifyLiveAppUpdate(input.summary, {
+      codeRebuildRequired: input.codeRebuildRequired,
+      bookUpdated: input.bookUpdated,
+      memoriesUpdated: input.memoriesUpdated,
+      sourceLabel: input.sourceLabel,
+    });
+  },
+  onTriggerRestart: () => {
+    setTimeout(() => {
+      triggerCleanServerRestart().catch(() => {});
+    }, 350);
+  },
+  onWorkspaceChanged: input => {
+    evolvingWorld.recordWorkspaceChange({
+      target: input.target,
+      summary: input.summary,
+      actor: input.actor,
+      outcome: input.outcome,
+    });
+  },
+});
 
 async function authorizePhoneSyncPush(req: express.Request): Promise<{ ok: boolean; actorLabel: string; isOwner: boolean }> {
   if (isMainAdminRequest(req)) {
@@ -5596,6 +6849,42 @@ app.post('/api/phone-sync/redeem-pair', (req, res) => {
   });
 });
 
+app.post('/api/phone-sync/external-host', requireMainAdmin, (req, res) => {
+  const rawUrl = typeof req.body?.externalPwaUrl === 'string' ? req.body.externalPwaUrl.trim() : '';
+  let normalizedUrl = '';
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return res.status(400).json({ error: 'External PWA URL must start with http:// or https://.' });
+      }
+      normalizedUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname}`.replace(/\/+$/, '');
+    } catch {
+      return res.status(400).json({ error: 'Enter a valid External PWA URL (for example https://zaric.your-domain.com).' });
+    }
+  }
+
+  const phoneIsBrain = req.body?.phoneIsBrain !== undefined ? Boolean(req.body.phoneIsBrain) : true;
+  const nextRecord: PhoneSyncRecord = {
+    ...phoneSyncState,
+    revision: phoneSyncState.revision + 1,
+    updatedAt: new Date().toISOString(),
+    sourceLabel: 'External PWA Brain',
+    externalPwaUrl: normalizedUrl || undefined,
+    phoneIsBrain,
+    lastSummary: normalizedUrl
+      ? `External PWA Brain linked to ${normalizedUrl}`
+      : 'Phone Brain mode updated on active host',
+  };
+  savePhoneSyncState(nextRecord);
+  broadcastPhoneSyncEvent('phone_update', {
+    sync: nextRecord,
+    bootId: SERVER_BOOT_ID,
+  });
+
+  res.json({ success: true, sync: nextRecord });
+});
+
 app.post('/api/phone-sync/push', async (req, res) => {
   const authResult = await authorizePhoneSyncPush(req);
   if (!authResult.ok) {
@@ -5607,9 +6896,28 @@ app.post('/api/phone-sync/push', async (req, res) => {
     const appliedParts: string[] = [];
     let codeRebuildRequired = false;
     let codeDeployResult: any = null;
+    let testVerification: PhoneSyncRecord['lastTestVerification'] | undefined;
 
     if (typeof body.themeColor === 'string' && /^#[0-9a-f]{6}$/i.test(body.themeColor.trim())) {
       appliedParts.push(`theme ${body.themeColor.trim()}`);
+    }
+
+    let nextExternalPwaUrl = phoneSyncState.externalPwaUrl;
+    if (typeof body.externalPwaUrl === 'string') {
+      const rawExt = body.externalPwaUrl.trim();
+      if (!rawExt) {
+        nextExternalPwaUrl = undefined;
+      } else {
+        try {
+          const parsed = new URL(rawExt);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            nextExternalPwaUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname}`.replace(/\/+$/, '');
+            appliedParts.push('external PWA host');
+          }
+        } catch {
+          // ignore malformed optional URL
+        }
+      }
     }
 
     if (body.voiceProfile && typeof body.voiceProfile === 'object') {
@@ -5652,30 +6960,70 @@ app.post('/api/phone-sync/push', async (req, res) => {
     }
 
     const selfUpdatePrompt = typeof body.selfUpdatePrompt === 'string' ? body.selfUpdatePrompt.trim() : '';
+    const testUntilWorking = body.testUntilWorking !== false;
     if (selfUpdatePrompt) {
       if (!authResult.isOwner && db.isAdminConfigured()) {
         return res.status(403).json({ error: 'Code self-updates require Owner Admin pairing on the phone.' });
       }
       if (!ensureSourceEditsUnlocked(res)) return;
 
-      const proposed = await selfArchitect.converseAndPropose({
-        prompt: selfUpdatePrompt,
-        scope: 'app_source',
-      });
-      if (proposed.batch && proposed.batch.edits.length > 0) {
-        const applied = await selfArchitect.applyBatch(proposed.batch.id);
-        if (!applied.autoReverted && applied.success) {
+      if (testUntilWorking) {
+        const verified = await selfArchitect.applyAndTestUntilWorking({
+          prompt: selfUpdatePrompt,
+          scope: 'app_source',
+          maxAttempts: Math.min(Math.max(Number(body.maxAttempts || 4), 1), 5),
+          includeBuildCheck: true,
+        });
+        testVerification = {
+          passed: verified.testVerification.passed,
+          attempts: verified.testVerification.attempts,
+          maxAttempts: verified.testVerification.maxAttempts,
+          passedTests: verified.testVerification.testSuite?.passedCount,
+          totalTests: verified.testVerification.testSuite?.totalTests,
+          message: verified.testVerification.message,
+        };
+
+        if (!verified.success || verified.autoReverted || !verified.batch) {
+          return res.status(422).json({
+            error: `Tests did not pass after ${verified.testVerification.attempts} attempt(s); previous working code was preserved. ${verified.testVerification.typeCheck?.output || verified.testVerification.message}`,
+            testVerification: verified.testVerification,
+          });
+        }
+
+        if (verified.batch.edits.length > 0) {
           codeDeployResult = await selfArchitect.buildAndStageDeploy({
             includeBuild: true,
-            willRestart: Boolean(applied.batch.requiresServerRestart),
+            willRestart: Boolean(verified.batch.requiresServerRestart),
           });
           if (codeDeployResult.status !== 'failed') {
             codeRebuildRequired = true;
-            appliedParts.push(`live code update (${applied.batch.edits.length} file(s))`);
+            appliedParts.push(
+              `verified code update (${verified.batch.edits.length} file(s), passed on attempt ${verified.testVerification.attempts})`
+            );
           }
+        } else {
+          appliedParts.push('self-update note');
         }
       } else {
-        appliedParts.push('self-update note');
+        const proposed = await selfArchitect.converseAndPropose({
+          prompt: selfUpdatePrompt,
+          scope: 'app_source',
+        });
+        if (proposed.batch && proposed.batch.edits.length > 0) {
+          const applied = await selfArchitect.applyBatch(proposed.batch.id);
+          if (!applied.autoReverted && applied.success) {
+            codeDeployResult = await selfArchitect.buildAndStageDeploy({
+              includeBuild: true,
+              willRestart: Boolean(applied.batch.requiresServerRestart),
+            });
+            if (codeDeployResult.status !== 'failed') {
+              codeRebuildRequired = true;
+              appliedParts.push(`live code update (${applied.batch.edits.length} file(s))`);
+            }
+          }
+        } else {
+          appliedParts.push('self-update note');
+        }
       }
     }
 
@@ -5689,11 +7037,19 @@ app.post('/api/phone-sync/push', async (req, res) => {
       updatedAt: new Date().toISOString(),
       sourceLabel,
       themeColor: typeof body.themeColor === 'string' ? body.themeColor.trim() : phoneSyncState.themeColor,
+      externalPwaUrl: nextExternalPwaUrl,
+      phoneIsBrain: typeof body.phoneIsBrain === 'boolean' ? body.phoneIsBrain : phoneSyncState.phoneIsBrain ?? true,
       lastSummary: summaryText,
       lastSelfUpdatePrompt: selfUpdatePrompt || phoneSyncState.lastSelfUpdatePrompt,
       codeRebuildRequired,
+      lastTestVerification: testVerification || phoneSyncState.lastTestVerification,
     };
     savePhoneSyncState(nextRecord);
+    zaricBrain.updateSiriSyncStatus({
+      deviceLabel: sourceLabel,
+      revision: nextRecord.revision,
+      connected: true,
+    });
 
     broadcastPhoneSyncEvent(codeRebuildRequired ? 'code_rebuild_required' : 'phone_update', {
       sync: nextRecord,
@@ -5709,6 +7065,7 @@ app.post('/api/phone-sync/push', async (req, res) => {
       sync: nextRecord,
       summary: summaryText,
       codeDeployResult,
+      testVerification,
     });
 
     if (codeDeployResult?.restartTriggered) {
@@ -5725,6 +7082,12 @@ app.post('/api/phone-sync/push', async (req, res) => {
 // 11C. 3D & MEDIA CREATE STUDIO
 // ----------------------------------------------------
 function parseStudioUpstreamError(err: any, fallback: string) {
+  if (geminiQuotaGuard.isQuotaError(err)) {
+    return {
+      msg: geminiQuotaGuard.formatReadableError(err, fallback),
+      status: 429,
+    };
+  }
   let msg = err?.message || fallback;
   let status =
     msg.includes('Describe') || msg.includes('not found') || msg.includes('required')
@@ -5838,11 +7201,11 @@ app.post('/api/create/save-music', (req, res) => {
     id: `studio-music-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toISOString(),
     kind: 'music',
-    title: String(title || prompt || 'Lyria Composition').trim().slice(0, 80),
+    title: String(title || prompt || 'Zaric Synth Composition').trim().slice(0, 80),
     prompt: String(prompt || '').trim(),
     audioDataUrl,
     lyrics: typeof lyrics === 'string' ? lyrics : undefined,
-    modelUsed: String(modelUsed || 'lyria-3-clip-preview'),
+    modelUsed: String(modelUsed || 'zaric-procedural-synth'),
   };
   db.addStudioCreation(item);
   res.json({ success: true, item });
@@ -6330,6 +7693,303 @@ app.post('/api/cloud-pc/run', (req, res) => {
 });
 
 // ----------------------------------------------------
+// CLOUD SQL (POSTGRESQL + DRIZZLE + FIREBASE AUTH) ROUTES
+// ----------------------------------------------------
+app.get('/api/sql/profile', requireFirebaseAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    const email = req.user?.email || '';
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const user = await getOrCreateUser(uid, email, req.user?.name || null);
+    return res.json({ success: true, user });
+  } catch (error: any) {
+    console.error('Failed to synchronize Cloud SQL user profile:', error);
+    return res.status(500).json({ error: error?.message || 'Failed to load profile.' });
+  }
+});
+
+app.get('/api/sql/presets', requireFirebaseAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const presets = await getUserCharacterPresets(uid);
+    return res.json({ success: true, presets });
+  } catch (error: any) {
+    console.error('Failed to fetch Cloud SQL presets:', error);
+    return res.status(500).json({ error: error?.message || 'Failed to load presets.' });
+  }
+});
+
+app.post('/api/sql/presets', requireFirebaseAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    const email = req.user?.email || '';
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const { characterId, preferredPose, paletteTheme, paletteColors, moodKeywords } = req.body || {};
+    if (!characterId || typeof characterId !== 'string') {
+      return res.status(400).json({ error: 'characterId is required.' });
+    }
+    const preset = await upsertUserCharacterPreset(uid, email, {
+      characterId: characterId.trim(),
+      preferredPose: typeof preferredPose === 'string' ? preferredPose.trim() : undefined,
+      paletteTheme: typeof paletteTheme === 'string' ? paletteTheme.trim() : undefined,
+      paletteColors: Array.isArray(paletteColors) ? paletteColors.map(String) : undefined,
+      moodKeywords: Array.isArray(moodKeywords) ? moodKeywords.map(String) : undefined,
+    });
+    return res.json({ success: true, preset });
+  } catch (error: any) {
+    console.error('Failed to save Cloud SQL preset:', error);
+    return res.status(500).json({ error: error?.message || 'Failed to save preset.' });
+  }
+});
+
+app.get('/api/sql/cognitive-logs', requireFirebaseAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const logs = await getUserCognitiveLogs(uid, 25);
+    return res.json({ success: true, logs });
+  } catch (error: any) {
+    console.error('Failed to fetch Cloud SQL cognitive logs:', error);
+    return res.status(500).json({ error: error?.message || 'Failed to load cognitive logs.' });
+  }
+});
+
+app.post('/api/sql/cognitive-logs', requireFirebaseAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    const email = req.user?.email || '';
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const { regionId, prompt, thoughtSummary, latencyMs } = req.body || {};
+    if (!regionId || !prompt || !thoughtSummary) {
+      return res.status(400).json({ error: 'regionId, prompt, and thoughtSummary are required.' });
+    }
+    const log = await recordUserCognitiveLog(uid, email, {
+      regionId: String(regionId),
+      prompt: String(prompt),
+      thoughtSummary: String(thoughtSummary),
+      latencyMs: typeof latencyMs === 'number' ? Math.max(0, Math.round(latencyMs)) : 0,
+    });
+    return res.json({ success: true, log });
+  } catch (error: any) {
+    console.error('Failed to save Cloud SQL cognitive log:', error);
+    return res.status(500).json({ error: error?.message || 'Failed to save cognitive log.' });
+  }
+});
+
+// ----------------------------------------------------
+// LIVING ANIME WORLD SIMULATION & STANDALONE LIVE LIBRARY
+// ----------------------------------------------------
+app.get('/library-site/api/books', (req, res) => {
+  res.json(getLiveLibraryCatalog());
+});
+
+app.get(['/library-site', '/library-site/'], (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.send(renderStandaloneLibraryHtml());
+});
+
+// ----------------------------------------------------
+// RA VIRTUAL WORLD CONNECTION (VISIT, CO-BUILD & TEACH)
+// ----------------------------------------------------
+app.get('/api/ra-world/status', async (req, res) => {
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const state = refresh ? await raWorldBridge.syncWithRaWorld() : raWorldBridge.getState();
+    return res.json({ success: true, state });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to read Ra World Bridge state.' });
+  }
+});
+
+app.post('/api/ra-world/sync', async (_req, res) => {
+  try {
+    const state = await raWorldBridge.syncWithRaWorld();
+    return res.json({ success: true, state });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to sync with Ra virtual world.' });
+  }
+});
+
+app.put('/api/ra-world/config', async (req, res) => {
+  try {
+    const { apiUrl, browserUrl, raAccessToken, clearRaToken } = req.body || {};
+    const touchesSensitive =
+      typeof raAccessToken === 'string' ||
+      Boolean(clearRaToken) ||
+      (typeof apiUrl === 'string' &&
+        apiUrl.trim() &&
+        !['https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app',
+          'https://ais-pre-tkmml6fszhpsaiyzmuoxsk-534197770249.us-west1.run.app',
+          'https://ais-dev-tkmml6fszhpsaiyzmuoxsk-534197770249.us-west1.run.app'].includes(
+          apiUrl.trim().replace(/\/+$/, '')
+        ));
+
+    if (touchesSensitive && db.isAdminConfigured() && !isMainAdminRequest(req) && !(extractAuthToken(req) && db.verifyAccessToken(extractAuthToken(req)!))) {
+      return res.status(401).json({ error: 'Admin sign-in is required to set a custom Ra URL or access token.' });
+    }
+
+    const state = await raWorldBridge.updateConfig({
+      apiUrl: typeof apiUrl === 'string' ? apiUrl : undefined,
+      browserUrl: typeof browserUrl === 'string' ? browserUrl : undefined,
+      raAccessToken: typeof raAccessToken === 'string' ? raAccessToken : undefined,
+      clearRaToken: Boolean(clearRaToken),
+    });
+    return res.json({ success: true, state });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to update Ra connection config.' });
+  }
+});
+
+app.post('/api/ra-world/sync-embodiment', async (req, res) => {
+  try {
+    const { zone, intention, motionFocus } = req.body || {};
+    if (typeof intention === 'string' && intention.length > 500) {
+      return res.status(400).json({ error: 'intention must be 500 characters or less.' });
+    }
+    const result = await raWorldBridge.syncZaricEmbodimentToRa({
+      zone: typeof zone === 'string' ? zone : undefined,
+      intention: typeof intention === 'string' ? intention : undefined,
+      motionFocus: typeof motionFocus === 'string' ? motionFocus : undefined,
+    });
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to sync Zaric conscious embodiment to Ra.' });
+  }
+});
+
+app.post('/api/ra-world/visit', async (req, res) => {
+  const creditCheck = await enforceAiCredits(req, res, 'chat', 'Sync Zaric Book Embodiment');
+  if (!creditCheck.ok) return;
+
+  try {
+    const { zone, intention, motionFocus } = req.body || {};
+    if (typeof intention === 'string' && intention.length > 500) {
+      return res.status(400).json({ error: 'intention must be 500 characters or less.' });
+    }
+    const result = await raWorldBridge.syncZaricEmbodimentToRa({
+      zone: typeof zone === 'string' ? zone : undefined,
+      intention: typeof intention === 'string' ? intention : undefined,
+      motionFocus: typeof motionFocus === 'string' ? motionFocus : undefined,
+    });
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to sync Zaric embodiment.' });
+  }
+});
+
+app.post('/api/ra-world/build', async (req, res) => {
+  const { kind, prompt, zone, name } = req.body || {};
+  if (typeof prompt !== 'string' || prompt.trim().length < 2 || prompt.trim().length > 600) {
+    return res.status(400).json({ error: 'prompt must be between 2 and 600 characters.' });
+  }
+  if (!ALLOWED_COBUILD_KINDS.includes(kind)) {
+    return res.status(400).json({ error: `Invalid build kind "${kind}".` });
+  }
+  const creditCheck = await enforceAiCredits(req, res, 'studio_build', `Co-Build in Ra World (${kind})`);
+  if (!creditCheck.ok) return;
+
+  try {
+    const result = await raWorldBridge.helpRaBuild({
+      kind: kind as RaCoBuildKind,
+      prompt,
+      zone: typeof zone === 'string' ? zone : undefined,
+      name: typeof name === 'string' ? name : undefined,
+    });
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to build inside Ra virtual world.' });
+  }
+});
+
+app.post('/api/ra-world/teach', async (req, res) => {
+  const { moduleIds, customLesson, customTitle } = req.body || {};
+  if (
+    (!Array.isArray(moduleIds) || moduleIds.length === 0) &&
+    (typeof customLesson !== 'string' || customLesson.trim().length < 3)
+  ) {
+    return res.status(400).json({ error: 'Select at least one curriculum module or provide a custom lesson.' });
+  }
+  if (typeof customLesson === 'string' && customLesson.length > 1500) {
+    return res.status(400).json({ error: 'customLesson must be 1500 characters or less.' });
+  }
+  const creditCheck = await enforceAiCredits(req, res, 'chat', 'Teach Ra Virtual World Knowledge');
+  if (!creditCheck.ok) return;
+
+  try {
+    const result = await raWorldBridge.teachRaKnowledge({
+      moduleIds: Array.isArray(moduleIds) ? moduleIds.map(String) : undefined,
+      customLesson: typeof customLesson === 'string' ? customLesson : undefined,
+      customTitle: typeof customTitle === 'string' ? customTitle : undefined,
+    });
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to teach Ra virtual world knowledge.' });
+  }
+});
+
+app.get('/api/ra-world/metrics', async (req, res) => {
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const metrics = await raWorldBridge.getEconomicMetrics(refresh);
+    return res.json({ success: true, metrics, state: raWorldBridge.getState() });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to read Ra World economic metrics.' });
+  }
+});
+
+app.post('/api/ra-world/metrics/persist', (req, res) => {
+  try {
+    let body: any = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body);
+      } catch {
+        body = {};
+      }
+    }
+    const incoming = body?.metrics || body;
+    const metrics = raWorldBridge.persistWorkerSimulatedMetrics(incoming);
+    return res.json({ success: true, metrics });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to persist worker simulated metrics.' });
+  }
+});
+
+app.post('/api/ra-world/study-tick', async (req, res) => {
+  try {
+    const allowedDomains = new Set([
+      'anime_manga_comics',
+      'video_games_gta_sim',
+      'real_world_economy',
+      'machines_engineering',
+      'physics_metrics',
+      'sarica_book_of_life',
+      'human_npc_kinematics',
+    ]);
+    const domain =
+      typeof req.body?.domain === 'string' && allowedDomains.has(req.body.domain)
+        ? (req.body.domain as any)
+        : undefined;
+    const result = await raWorldBridge.runBackgroundStudyTick(domain);
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to run Zaric background study cycle.' });
+  }
+});
+
+// ----------------------------------------------------
 // API 404 & JSON ERROR GUARD (Prevent HTML fallback on /api/*)
 // ----------------------------------------------------
 app.all('/api/*', (req, res) => {
@@ -6403,6 +8063,10 @@ async function startServer() {
   activeHttpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[RA CORE] Server running on http://0.0.0.0:${PORT} (${SERVER_BOOT_ID})`);
     console.log(`[RA CORE] Persistent storage initialized at: data/ra_database.json`);
+    evolvingWorld.start(PORT);
+    raWorldBridge.startBackgroundStudy();
+    zaricBrain.startBackgroundWorldBuilderLearning();
+    personaAutonomy.start();
   });
 }
 

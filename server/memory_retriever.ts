@@ -1,5 +1,6 @@
 import type { MemoryItem } from './types.ts';
 import { db } from './db.ts';
+import { isFuzzyTokenMatch, normalizeMistypedText } from './fuzzy.ts';
 
 export interface RetrievedMemoryResult {
   suppliedMemories: MemoryItem[];
@@ -30,7 +31,7 @@ const LORE_MEMORY_PATTERN =
 export class MemoryRetriever {
   /**
    * Retrieves relevant user-approved memories within a context budget.
-   * Uses pattern separation: unrelated pinned/character memories will not hijack off-topic turns.
+   * Uses pattern separation plus fuzzy token similarity so mistyped words still match memories.
    */
   public static retrieveRelevantMemories(
     userQuery: string,
@@ -51,9 +52,9 @@ export class MemoryRetriever {
     const allowLoreMemories = options.allowLoreMemories ?? true;
     const minTokenOverlap = options.minTokenOverlap ?? 1;
 
-    // Prioritize current query tokens; recent context carries secondary weight only
+    // Prioritize current query tokens; normalize common typos first
     const queryTokens = new Set(
-      (userQuery || '')
+      normalizeMistypedText(userQuery || '')
         .toLowerCase()
         .replace(/[^\w\s]/g, ' ')
         .split(/\s+/)
@@ -61,7 +62,7 @@ export class MemoryRetriever {
     );
 
     const recentTokens = new Set(
-      (recentContext || '')
+      normalizeMistypedText(recentContext || '')
         .toLowerCase()
         .replace(/[^\w\s]/g, ' ')
         .split(/\s+/)
@@ -81,11 +82,14 @@ export class MemoryRetriever {
             .split(/\s+/)
             .filter(w => w.length > 2 && !STOPWORDS.has(w))
         );
+        const memTokenList = Array.from(memTokens);
 
         let directOverlap = 0;
         for (const token of queryTokens) {
           if (memTokens.has(token)) {
             directOverlap += 1;
+          } else if (token.length >= 4 && memTokenList.some(mt => isFuzzyTokenMatch(token, mt))) {
+            directOverlap += 0.9;
           }
         }
 
@@ -93,6 +97,8 @@ export class MemoryRetriever {
         for (const token of recentTokens) {
           if (memTokens.has(token)) {
             contextOverlap += 1;
+          } else if (token.length >= 4 && memTokenList.some(mt => isFuzzyTokenMatch(token, mt))) {
+            contextOverlap += 0.75;
           }
         }
 

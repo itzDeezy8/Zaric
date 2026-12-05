@@ -3,7 +3,11 @@ import { Header, ActiveTab } from './components/Header.js';
 import { Sidebar } from './components/Sidebar.js';
 import { ChatView } from './components/ChatView.js';
 import { MindStudioView, MindSubTab } from './components/MindStudioView.js';
-import { SagaStudioView, SagaSubTab } from './components/SagaStudioView.js';
+import {
+  SagaStudioView,
+  SagaSubTab,
+  SagaReaderExternalTrigger,
+} from './components/SagaStudioView.js';
 import { SystemSettingsView, SystemSubTab } from './components/SystemSettingsView.js';
 import { IosSiriStudio } from './components/IosSiriStudio.js';
 import { SelfArchitectView } from './components/SelfArchitectView.js';
@@ -31,9 +35,18 @@ import {
   syncFirebaseUserProfile,
   User,
 } from './lib/firebase.js';
-import { MessageSquare, BookOpen, Smartphone, Menu as MenuIcon, KeyRound, Wrench } from 'lucide-react';
-
-const VALID_TABS: ActiveTab[] = ['chat', 'saga', 'mind', 'ios', 'architect', 'system'];
+import {
+  MessageSquare,
+  BookOpen,
+  Brain,
+  Smartphone,
+  Menu as MenuIcon,
+  KeyRound,
+  Wrench,
+  CheckCircle2,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 
 function resolveTabWithSub(
   rawTab: string | null | undefined,
@@ -49,28 +62,43 @@ function resolveTabWithSub(
   if (key === 'memories') return { tab: 'mind', mindSub: 'memories' };
   if (key === 'identity') return { tab: 'mind', mindSub: 'identity' };
   if (key === 'brain' || key === 'cortex') return { tab: 'mind', mindSub: 'brain' };
+  if (key === 'pyramid' || key === 'ra-pyramid') return { tab: 'mind', mindSub: 'pyramid' };
+  if (key === 'history') return { tab: 'mind', mindSub: 'history' };
+  if (key === 'personas') return { tab: 'mind', mindSub: 'personas' };
+  if (key === 'father') return { tab: 'mind', mindSub: 'father' };
   if (key === 'mind') {
+    const validMindSubs: MindSubTab[] = ['brain', 'pyramid', 'history', 'personas', 'memories', 'identity', 'father'];
     return {
       tab: 'mind',
-      mindSub: sub === 'identity' ? 'identity' : sub === 'brain' ? 'brain' : 'memories',
+      mindSub: validMindSubs.includes(sub as MindSubTab) ? (sub as MindSubTab) : 'brain',
     };
   }
   if (key === 'factions' || key === 'seven' || key === 'eight') {
     return { tab: 'saga', sagaSub: 'factions' };
   }
+  if (key === 'visualizer') {
+    return { tab: 'saga', sagaSub: 'visualizer' };
+  }
+  if (key === 'reader' || key === 'chapters') {
+    return { tab: 'saga', sagaSub: 'reader' };
+  }
   if (key === 'drafter' || key === 'outline') {
     return { tab: 'saga', sagaSub: 'drafter' };
   }
   if (key === 'saga' || key === 'bible' || key === 'book' || key === 'series') {
+    const validSagaSubs: SagaSubTab[] = ['codex', 'factions', 'visualizer', 'reader', 'drafter'];
     return {
       tab: 'saga',
-      sagaSub: sub === 'factions' ? 'factions' : sub === 'drafter' ? 'drafter' : 'codex',
+      sagaSub: validSagaSubs.includes(sub as SagaSubTab) ? (sub as SagaSubTab) : 'codex',
     };
   }
   if (key === 'security') return { tab: 'system', systemSub: 'security' };
+  if (key === 'evolving' || key === 'sovereignty') return { tab: 'system', systemSub: 'evolving' };
   if (key === 'providers') return { tab: 'system', systemSub: 'providers' };
   if (key === 'system') {
-    return { tab: 'system', systemSub: sub === 'providers' ? 'providers' : 'security' };
+    const validSystemSub =
+      sub === 'providers' || sub === 'evolving' ? sub : 'security';
+    return { tab: 'system', systemSub: validSystemSub };
   }
   if (key === 'ios' || key === 'architect' || key === 'chat') {
     return { tab: key };
@@ -91,6 +119,7 @@ export default function App() {
   const [sagaSubTab, setSagaSubTab] = useState<SagaSubTab>(initialRoute.sagaSub || 'codex');
   const [mindSubTab, setMindSubTab] = useState<MindSubTab>(initialRoute.mindSub || 'memories');
   const [systemSubTab, setSystemSubTab] = useState<SystemSubTab>(initialRoute.systemSub || 'security');
+  const [isSagaFocusMode, setIsSagaFocusMode] = useState<boolean>(false);
 
   const navigateToTab = useCallback((rawTarget: string, rawSub?: string) => {
     const resolved = resolveTabWithSub(rawTarget, rawSub);
@@ -115,6 +144,7 @@ export default function App() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [chatSeedPrompt, setChatSeedPrompt] = useState<string | null>(null);
   const [architectSeedPrompt, setArchitectSeedPrompt] = useState<string | null>(null);
+  const [sagaReaderTrigger, setSagaReaderTrigger] = useState<SagaReaderExternalTrigger | null>(null);
   const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
   const [authSession, setAuthSession] = useState<{
     adminConfigured: boolean;
@@ -188,6 +218,12 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (activeTab !== 'saga' && isSagaFocusMode) {
+      setIsSagaFocusMode(false);
+    }
+  }, [activeTab, isSagaFocusMode]);
+
+  useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -209,7 +245,11 @@ export default function App() {
 
   useEffect(() => {
     let lastHeight = 0;
-    const syncVisualViewport = () => {
+    let rafId: number | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const runSync = () => {
+      rafId = null;
       const vv = window.visualViewport;
       const candidateVv = vv ? Math.round(vv.height) : 0;
       const candidateWin = Math.round(window.innerHeight);
@@ -222,10 +262,6 @@ export default function App() {
         document.documentElement.style.removeProperty('--app-height');
       }
 
-      if (vv && window.innerWidth < 1024 && vv.offsetTop > 0) {
-        window.scrollTo(0, 0);
-      }
-
       if (vv && candidateVv >= 200 && candidateWin >= 200) {
         setIsKeyboardOpen(candidateWin - candidateVv > 140);
       } else {
@@ -233,16 +269,58 @@ export default function App() {
       }
     };
 
-    syncVisualViewport();
+    const scheduleSync = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(runSync);
+      }
+    };
+
+    const keepFocusedControlInContainer = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof window === 'undefined' || window.innerWidth >= 1024) return;
+      if (!target.matches('input, textarea, select, [contenteditable="true"]')) return;
+
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        scheduleSync();
+        // Reset any accidental root document pan only after keyboard settle
+        if (window.scrollX !== 0 || window.scrollY !== 0) {
+          window.scrollTo(0, 0);
+        }
+        // Gently ensure the focused control stays visible inside its own scrollable container
+        let parent = target.parentElement;
+        while (parent && parent !== document.body) {
+          const style = window.getComputedStyle(parent);
+          const overflowY = style.overflowY;
+          if ((overflowY === 'auto' || overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+            const pRect = parent.getBoundingClientRect();
+            const tRect = target.getBoundingClientRect();
+            if (tRect.bottom > pRect.bottom - 12) {
+              parent.scrollTop += tRect.bottom - pRect.bottom + 20;
+            } else if (tRect.top < pRect.top + 12) {
+              parent.scrollTop -= pRect.top - tRect.top + 20;
+            }
+            break;
+          }
+          parent = parent.parentElement;
+        }
+      }, 220);
+    };
+
+    runSync();
     const vv = window.visualViewport;
-    vv?.addEventListener('resize', syncVisualViewport);
-    vv?.addEventListener('scroll', syncVisualViewport);
-    window.addEventListener('resize', syncVisualViewport);
+    vv?.addEventListener('resize', scheduleSync);
+    vv?.addEventListener('scroll', scheduleSync);
+    window.addEventListener('resize', scheduleSync);
+    document.addEventListener('focusin', keepFocusedControlInContainer, true);
 
     return () => {
-      vv?.removeEventListener('resize', syncVisualViewport);
-      vv?.removeEventListener('scroll', syncVisualViewport);
-      window.removeEventListener('resize', syncVisualViewport);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (settleTimer) clearTimeout(settleTimer);
+      vv?.removeEventListener('resize', scheduleSync);
+      vv?.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('resize', scheduleSync);
+      document.removeEventListener('focusin', keepFocusedControlInContainer, true);
     };
   }, []);
 
@@ -375,6 +453,7 @@ export default function App() {
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('online', handleVisibilityOrOnline);
     window.addEventListener('zaric-cloud-sync-dirty', handleCloudSyncDirty);
+    window.addEventListener('zaric-book-updated', handleCloudSyncDirty);
     window.addEventListener('ra-credits-refresh', handleCreditsRefresh);
     window.addEventListener('ra-credits-exhausted', handleCreditsExhausted);
 
@@ -410,6 +489,7 @@ export default function App() {
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('online', handleVisibilityOrOnline);
       window.removeEventListener('zaric-cloud-sync-dirty', handleCloudSyncDirty);
+      window.removeEventListener('zaric-book-updated', handleCloudSyncDirty);
       window.removeEventListener('ra-credits-refresh', handleCreditsRefresh);
       window.removeEventListener('ra-credits-exhausted', handleCreditsExhausted);
     };
@@ -604,6 +684,11 @@ export default function App() {
     for (const act of actions) {
       switch (act.type) {
         case 'navigate_tab':
+          if (act.target === 'ios' && !authSession.isAdmin) {
+            setIsAdminModalOpen(true);
+            confirmations.push('Owner Admin required for Phone & Self-Sync');
+            break;
+          }
           navigateToTab(act.target, act.subTab);
           confirmations.push(`Opened ${act.target}${act.subTab ? ` (${act.subTab})` : ''}`);
           break;
@@ -670,6 +755,37 @@ export default function App() {
           setIsSidebarOpen(prev => !prev);
           confirmations.push('Toggled navigation sidebar');
           break;
+        case 'publish_book': {
+          navigateToTab('saga', 'reader');
+          if (act.format === 'epub') {
+            const epubOut = await api.publishBookEpub();
+            confirmations.push(
+              `Published eBook "${epubOut.filename}" (${epubOut.chaptersCount} chapters, ${epubOut.imagesCount} images)`
+            );
+          } else if (act.format === 'pdf') {
+            const pdfOut = await api.publishBookPdf();
+            confirmations.push(
+              `Published Bookstore PDF "${pdfOut.filename}" (${pdfOut.pagesCount} pages, ${pdfOut.chaptersCount} chapters)`
+            );
+          } else {
+            setSagaReaderTrigger({ kind: 'open_publish', nonce: Date.now() });
+            confirmations.push('Opened Bookstore Publish Studio (.epub & .pdf)');
+          }
+          break;
+        }
+        case 'illustrate_book':
+          navigateToTab('saga', 'reader');
+          setSagaReaderTrigger({
+            kind: 'illustrate_all',
+            nonce: Date.now(),
+            chapterNumber: act.chapterNumber,
+          });
+          confirmations.push(
+            act.chapterNumber
+              ? `Opened Book Reader to make pictures for Chapter ${act.chapterNumber}`
+              : 'Opened Book Reader to make chapter pictures'
+          );
+          break;
         case 'ask_chat':
           if (act.prompt) setChatSeedPrompt(act.prompt);
           setActiveTab('chat');
@@ -704,183 +820,231 @@ export default function App() {
     return { ok: true, message: aiRes.explanation ? `${aiRes.explanation} (${msg})` : msg };
   };
 
+  const hideAppChrome = activeTab === 'saga' && isSagaFocusMode;
+
   return (
     <div
       style={{ height: 'var(--app-height, 100dvh)' }}
       className="flex w-full min-h-[200px] overflow-hidden bg-[#07070b] text-zinc-100 font-sans"
     >
-      <Sidebar
-        isOpen={isSidebarOpen}
-        onToggle={() => setIsSidebarOpen(prev => !prev)}
-        activeTab={activeTab}
-        onTabChange={tab => {
-          setActiveTab(tab);
-          if (window.innerWidth < 1024) {
-            setIsSidebarOpen(false);
-          }
-        }}
-        conversations={conversations}
-        currentSessionId={currentSession?.id || null}
-        onSelectSession={handleSelectSession}
-        onNewChat={handleNewSession}
-        onDeleteSession={handleDeleteSession}
-        status={systemStatus}
-        isAdmin={authSession.isAdmin}
-        firebaseUser={firebaseUser}
-        creditsWallet={creditWallet}
-        onOpenAdminModal={() => setIsAdminModalOpen(true)}
-        onOpenCreditsModal={() => {
-          setCreditsExhaustedNotice(null);
-          setIsCreditsModalOpen(true);
-        }}
-        onOpenCommandBar={() => setIsCommandBarOpen(true)}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#08080c]">
-        <Header
+      {!hideAppChrome && (
+        <Sidebar
+          isOpen={isSidebarOpen}
+          onToggle={() => setIsSidebarOpen(prev => !prev)}
           activeTab={activeTab}
-          onTabChange={setActiveTab}
-          status={systemStatus}
-          onCheckpoint={handleSaveCheckpoint}
-          isSavingCheckpoint={isSavingCheckpoint}
+          onTabChange={tab => {
+            setActiveTab(tab);
+            if (window.innerWidth < 1024) {
+              setIsSidebarOpen(false);
+            }
+          }}
+          conversations={conversations}
+          currentSessionId={currentSession?.id || null}
+          onSelectSession={handleSelectSession}
           onNewChat={handleNewSession}
-          onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
-          isSidebarOpen={isSidebarOpen}
+          onDeleteSession={handleDeleteSession}
+          status={systemStatus}
           isAdmin={authSession.isAdmin}
-          adminConfigured={authSession.adminConfigured}
           firebaseUser={firebaseUser}
-          onOpenAdminModal={() => setIsAdminModalOpen(true)}
           creditsWallet={creditWallet}
+          onOpenAdminModal={() => setIsAdminModalOpen(true)}
           onOpenCreditsModal={() => {
             setCreditsExhaustedNotice(null);
             setIsCreditsModalOpen(true);
           }}
           onOpenCommandBar={() => setIsCommandBarOpen(true)}
         />
+      )}
 
-        {phoneSelfUpdate.pendingReloadNotice && (
-          <div className="bg-emerald-950/70 border-b border-emerald-500/40 text-emerald-200 text-xs px-4 py-2 flex items-center justify-center gap-3">
-            <span>{phoneSelfUpdate.pendingReloadNotice}</span>
-            <button
-              onClick={phoneSelfUpdate.applyPendingReload}
-              className="px-2.5 py-0.5 rounded bg-emerald-500 text-black font-semibold text-[11px] cursor-pointer"
-            >
-              Reload
-            </button>
-          </div>
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#08080c]">
+        {!hideAppChrome && (
+          <Header
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            status={systemStatus}
+            onCheckpoint={handleSaveCheckpoint}
+            isSavingCheckpoint={isSavingCheckpoint}
+            onNewChat={handleNewSession}
+            onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
+            isSidebarOpen={isSidebarOpen}
+            isAdmin={authSession.isAdmin}
+            adminConfigured={authSession.adminConfigured}
+            firebaseUser={firebaseUser}
+            onOpenAdminModal={() => setIsAdminModalOpen(true)}
+            creditsWallet={creditWallet}
+            onOpenCreditsModal={() => {
+              setCreditsExhaustedNotice(null);
+              setIsCreditsModalOpen(true);
+            }}
+            onOpenCommandBar={() => setIsCommandBarOpen(true)}
+            onOpenBridgeSettings={() => navigateToTab('mind', 'father')}
+          />
         )}
 
-        {checkpointToast && (
-          <div className="bg-amber-950/60 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2 text-center">
-            {checkpointToast}
+        {(phoneSelfUpdate.pendingReloadNotice || checkpointToast) && (
+          <div
+            aria-live="polite"
+            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-[min(92vw,34rem)] flex flex-col gap-2 pointer-events-none"
+          >
+            {phoneSelfUpdate.pendingReloadNotice && (
+              <div
+                key={phoneSelfUpdate.pendingReloadNotice}
+                className="toast-slide-in pointer-events-auto rounded-xl border border-emerald-500/45 bg-[#091813]/95 backdrop-blur-md shadow-2xl px-4 py-2.5 text-xs text-emerald-100 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <RefreshCw className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">{phoneSelfUpdate.pendingReloadNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={phoneSelfUpdate.applyPendingReload}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-[11px] shrink-0 transition cursor-pointer"
+                >
+                  Reload
+                </button>
+              </div>
+            )}
+
+            {checkpointToast && (
+              <div
+                key={checkpointToast}
+                className="toast-slide-in pointer-events-auto rounded-xl border border-amber-500/45 bg-[#161209]/95 backdrop-blur-md shadow-2xl px-4 py-2.5 text-xs text-amber-100 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="leading-snug">{checkpointToast}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCheckpointToast(null)}
+                  className="p-1 rounded-lg text-amber-300/70 hover:text-amber-100 hover:bg-amber-500/15 shrink-0 transition cursor-pointer"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         <main
           className={`flex-1 min-h-0 flex flex-col overflow-x-hidden ${
-            activeTab === 'chat'
-              ? 'overflow-hidden'
-              : 'overflow-y-auto overscroll-contain'
+            activeTab === 'architect'
+              ? 'overflow-y-auto overscroll-contain'
+              : 'overflow-hidden'
           }`}
         >
-          {activeTab === 'chat' && (
-            <ChatView
-              currentSession={currentSession}
-              onSessionUpdated={updated => {
-                setCurrentSession(updated);
-                setConversations(prev =>
-                  prev.map(c => (c.id === updated.id ? updated : c))
-                );
-                scheduleCloudSave();
-              }}
-              onRefreshData={() => {
-                fetchSystemStatus();
-                fetchConversations();
-                scheduleCloudSave();
-              }}
-              onNavigateTab={tab => navigateToTab(tab)}
-              onNewChat={handleNewSession}
-              autoOpenVoice={autoOpenVoice}
-              onAutoVoiceHandled={() => setAutoOpenVoice(false)}
-              seedPrompt={chatSeedPrompt}
-              onSeedPromptHandled={() => setChatSeedPrompt(null)}
-              onExecuteCommand={rawText => handleExecuteCommand(rawText, false)}
-              onExecuteActions={actions => executeRaActions(actions as RaCommandAction[])}
-            />
-          )}
+          <div
+            key={activeTab}
+            className={`tab-fade-panel flex flex-col ${
+              activeTab === 'architect' ? 'flex-1' : 'flex-1 min-h-0 overflow-hidden'
+            }`}
+          >
+            {activeTab === 'chat' && (
+              <ChatView
+                currentSession={currentSession}
+                onSessionUpdated={updated => {
+                  setCurrentSession(updated);
+                  setConversations(prev =>
+                    prev.map(c => (c.id === updated.id ? updated : c))
+                  );
+                  scheduleCloudSave();
+                }}
+                onRefreshData={() => {
+                  fetchSystemStatus();
+                  fetchConversations();
+                  scheduleCloudSave();
+                }}
+                onNavigateTab={tab => navigateToTab(tab)}
+                onNewChat={handleNewSession}
+                autoOpenVoice={autoOpenVoice}
+                onAutoVoiceHandled={() => setAutoOpenVoice(false)}
+                seedPrompt={chatSeedPrompt}
+                onSeedPromptHandled={() => setChatSeedPrompt(null)}
+                onExecuteCommand={rawText => handleExecuteCommand(rawText, false)}
+                onExecuteActions={actions => executeRaActions(actions as RaCommandAction[])}
+              />
+            )}
 
-          {activeTab === 'saga' && (
-            <SagaStudioView
-              subTab={sagaSubTab}
-              onSubTabChange={setSagaSubTab}
-              onDiscussInChat={prompt => {
-                setChatSeedPrompt(prompt);
-                setActiveTab('chat');
-              }}
-            />
-          )}
+            {activeTab === 'saga' && (
+              <SagaStudioView
+                subTab={sagaSubTab}
+                onSubTabChange={setSagaSubTab}
+                isAdmin={authSession.isAdmin}
+                onRequireAdmin={() => setIsAdminModalOpen(true)}
+                externalReaderTrigger={sagaReaderTrigger}
+                isFocusMode={isSagaFocusMode}
+                onFocusModeChange={setIsSagaFocusMode}
+                onDiscussInChat={prompt => {
+                  setChatSeedPrompt(prompt);
+                  setActiveTab('chat');
+                }}
+              />
+            )}
 
-          {activeTab === 'mind' && (
-            <MindStudioView
-              subTab={mindSubTab}
-              onSubTabChange={setMindSubTab}
-              onIdentityUpdated={() => {
-                void fetchSystemStatus();
-                scheduleCloudSave();
-              }}
-            />
-          )}
+            {activeTab === 'mind' && (
+              <MindStudioView
+                subTab={mindSubTab}
+                onSubTabChange={setMindSubTab}
+                isAdmin={authSession.isAdmin}
+                onIdentityUpdated={() => {
+                  void fetchSystemStatus();
+                  scheduleCloudSave();
+                }}
+              />
+            )}
 
-          {activeTab === 'ios' && (
-            <IosSiriStudio
-              isAdmin={authSession.isAdmin}
-              firebaseUser={firebaseUser}
-              themeColor={themeColor}
-              autoApplyPhoneUpdates={phoneSelfUpdate.autoApplyUpdates}
-              onToggleAutoApplyPhoneUpdates={phoneSelfUpdate.setAutoApplyUpdates}
-              phoneSyncState={phoneSelfUpdate.syncState}
-              onOpenSignIn={() => setIsAdminModalOpen(true)}
-              onLaunchVoice={() => {
-                setAutoOpenVoice(true);
-                setActiveTab('chat');
-              }}
-            />
-          )}
+            {activeTab === 'ios' && (
+              <IosSiriStudio
+                isAdmin={authSession.isAdmin}
+                firebaseUser={firebaseUser}
+                themeColor={themeColor}
+                autoApplyPhoneUpdates={phoneSelfUpdate.autoApplyUpdates}
+                onToggleAutoApplyPhoneUpdates={phoneSelfUpdate.setAutoApplyUpdates}
+                phoneSyncState={phoneSelfUpdate.syncState}
+                onOpenSignIn={() => setIsAdminModalOpen(true)}
+                onLaunchVoice={() => {
+                  setAutoOpenVoice(true);
+                  setActiveTab('chat');
+                }}
+              />
+            )}
 
-          {activeTab === 'architect' && (
-            <SelfArchitectView
-              isAdmin={authSession.isAdmin}
-              onRequireAdmin={() => setIsAdminModalOpen(true)}
-              initialPrompt={architectSeedPrompt}
-              phoneSyncState={phoneSelfUpdate.syncState}
-              onOpenPhoneSync={() => setActiveTab('ios')}
-            />
-          )}
+            {activeTab === 'architect' && (
+              <SelfArchitectView
+                isAdmin={authSession.isAdmin}
+                onRequireAdmin={() => setIsAdminModalOpen(true)}
+                initialPrompt={architectSeedPrompt}
+                phoneSyncState={phoneSelfUpdate.syncState}
+                onOpenPhoneSync={() => setActiveTab('ios')}
+              />
+            )}
 
-          {activeTab === 'system' && (
-            <SystemSettingsView
-              subTab={systemSubTab}
-              onSubTabChange={setSystemSubTab}
-              isAdmin={authSession.isAdmin}
-              adminConfigured={authSession.adminConfigured}
-              envConfigured={authSession.envConfigured}
-              firebaseUser={firebaseUser}
-              onAuthChanged={async () => {
-                await refreshAuthSession();
-                await phoneSelfUpdate.syncAndUpdateOnLogin({
-                  isFreshLogin: true,
-                  user: auth.currentUser,
-                });
-              }}
-              onOpenSignInModal={() => setIsAdminModalOpen(true)}
-              themeColor={themeColor}
-              onChangeThemeColor={handleUserThemeColorChange}
-            />
-          )}
+            {activeTab === 'system' && (
+              <SystemSettingsView
+                subTab={systemSubTab}
+                onSubTabChange={setSystemSubTab}
+                isAdmin={authSession.isAdmin}
+                adminConfigured={authSession.adminConfigured}
+                envConfigured={authSession.envConfigured}
+                firebaseUser={firebaseUser}
+                onAuthChanged={async () => {
+                  await refreshAuthSession();
+                  await phoneSelfUpdate.syncAndUpdateOnLogin({
+                    isFreshLogin: true,
+                    user: auth.currentUser,
+                  });
+                }}
+                onOpenSignInModal={() => setIsAdminModalOpen(true)}
+                themeColor={themeColor}
+                onChangeThemeColor={handleUserThemeColorChange}
+              />
+            )}
+          </div>
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
-        {!isKeyboardOpen && (
+        {!isKeyboardOpen && !hideAppChrome && (
           <nav className="lg:hidden bg-[#0a0a10] border-t border-[#1f1f2e] px-1 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex items-center justify-around z-30 shrink-0">
             <button
               onClick={() => {
@@ -906,6 +1070,19 @@ export default function App() {
             >
               <BookOpen className="w-4 h-4" />
               <span>Book One</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('mind');
+                setIsSidebarOpen(false);
+              }}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-medium transition cursor-pointer ${
+                activeTab === 'mind' ? 'text-amber-400 font-semibold' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Brain className="w-4 h-4" />
+              <span>Mind</span>
             </button>
 
             <button
@@ -969,10 +1146,14 @@ export default function App() {
         pairedDeviceLabel={authSession.pairedDeviceLabel}
         isAdmin={authSession.isAdmin}
         firebaseUser={firebaseUser}
-        onOpenIosSetup={() => {
-          setIsAdminModalOpen(false);
-          setActiveTab('ios');
-        }}
+        onOpenIosSetup={
+          authSession.isAdmin
+            ? () => {
+                setIsAdminModalOpen(false);
+                setActiveTab('ios');
+              }
+            : undefined
+        }
         onAuthChanged={async () => {
           await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
           await phoneSelfUpdate.syncAndUpdateOnLogin({

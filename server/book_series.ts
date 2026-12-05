@@ -3,16 +3,24 @@ import path from 'path';
 import { GoogleGenAI, Type } from '@google/genai';
 import { db } from './db.ts';
 import { CreativeWritingEngine } from './creative.ts';
+import { geminiQuotaGuard } from './gemini_quota.ts';
 import {
   DEFAULT_CHARACTER_ANCHORS,
   BOOK_ONE_SEED_CHAPTERS,
 } from './book_series_seed.ts';
+import {
+  buildEpubBook,
+  buildPdfBook,
+  type BookPublishOptions,
+} from './book_publisher.ts';
 import type {
   BookIllustrationSlot,
+  BookPublicationMetadata,
   BookSeriesChapter,
   BookSeriesState,
   BookUniverseCategory,
   BookUniverseEntry,
+  CharacterPoseId,
   CharacterVisualAnchor,
 } from './types.ts';
 
@@ -26,6 +34,21 @@ const SEED_PORTRAIT_COPIES: Array<{ srcFile: string; destFile: string }> = [
   { srcFile: 'marina_water_elf_1795987764857.jpg', destFile: 'anchor_marina.jpg' },
   { srcFile: 'malakai_time_rift_1795987764847.jpg', destFile: 'anchor_malakai.jpg' },
   { srcFile: 'ferrothyn_iron_dragon_1795987764872.jpg', destFile: 'anchor_ferrothyn.jpg' },
+  { srcFile: 'solene_light_hero_1795990459024.jpg', destFile: 'anchor_solene.jpg' },
+  { srcFile: 'kael_shadow_panther_1795990459947.jpg', destFile: 'anchor_kael.jpg' },
+  { srcFile: 'igniss_fire_champion_1795990460585.jpg', destFile: 'anchor_igniss.jpg' },
+  { srcFile: 'terran_earth_warden_1795990460943.jpg', destFile: 'anchor_terran.jpg' },
+  { srcFile: 'gale_sky_scout_1795990462798.jpg', destFile: 'anchor_gale.jpg' },
+  { srcFile: 'malzareth_time_lord_1795990462644.jpg', destFile: 'anchor_malzareth.jpg' },
+  { srcFile: 'vexa_venom_tactician_1796046373480.jpg', destFile: 'anchor_vexa.jpg' },
+  { srcFile: 'drayce_frost_warden_1796046375797.jpg', destFile: 'anchor_drayce.jpg' },
+  { srcFile: 'morrik_acid_juggernaut_1796046376058.jpg', destFile: 'anchor_morrik.jpg' },
+  { srcFile: 'fennik_gravity_broker_1796046376248.jpg', destFile: 'anchor_fennik.jpg' },
+  { srcFile: 'corbin_eclipse_sentinel_1796046378194.jpg', destFile: 'anchor_corbin.jpg' },
+  { srcFile: 'nyx_void_summoner_1796046378490.jpg', destFile: 'anchor_nyx.jpg' },
+  { srcFile: 'odessa_southern_matriarch_1796046391260.jpg', destFile: 'anchor_odessa.jpg' },
+  { srcFile: 'elias_mississippi_farmer_1796046390640.jpg', destFile: 'anchor_elias.jpg' },
+  { srcFile: 'denise_protective_mother_1796046391740.jpg', destFile: 'anchor_denise.jpg' },
 ];
 
 const WORDS_PER_BOOK_PAGE = 280;
@@ -228,7 +251,16 @@ class BookSeriesManager {
       for (const item of existing) {
         if (!item?.id) continue;
         const prev = map.get(item.id);
-        map.set(item.id, prev ? { ...prev, ...item } : item);
+        map.set(
+          item.id,
+          prev
+            ? {
+                ...prev,
+                ...item,
+                canonicalImageUrl: item.canonicalImageUrl || prev.canonicalImageUrl,
+              }
+            : item
+        );
       }
     }
     return Array.from(map.values());
@@ -370,6 +402,7 @@ class BookSeriesManager {
     seriesPremise?: string;
     artStyleGuide?: string;
     artEveryNPages?: number;
+    publishMeta?: Partial<BookPublicationMetadata>;
   }): BookSeriesState {
     if (typeof patch.seriesTitle === 'string' && patch.seriesTitle.trim()) {
       this.state.seriesTitle = patch.seriesTitle.trim().slice(0, 140);
@@ -386,6 +419,17 @@ class BookSeriesManager {
     if (typeof patch.artEveryNPages === 'number' && !isNaN(patch.artEveryNPages)) {
       this.state.artEveryNPages = Math.max(1, Math.min(12, Math.round(patch.artEveryNPages)));
     }
+    if (patch.publishMeta && typeof patch.publishMeta === 'object') {
+      const prev = this.state.publishMeta || { authorName: 'Zaric Author' };
+      this.state.publishMeta = {
+        ...prev,
+        ...patch.publishMeta,
+        authorName:
+          typeof patch.publishMeta.authorName === 'string' && patch.publishMeta.authorName.trim()
+            ? patch.publishMeta.authorName.trim().slice(0, 120)
+            : prev.authorName,
+      };
+    }
     this.save();
     return this.getState();
   }
@@ -396,6 +440,7 @@ class BookSeriesManager {
     seriesPremise?: string;
     artStyleGuide?: string;
     artEveryNPages?: number;
+    publishMeta?: Partial<BookPublicationMetadata>;
   }): BookSeriesState {
     return this.updateSeriesMeta(patch);
   }
@@ -485,6 +530,9 @@ class BookSeriesManager {
       }
     }
 
+    this.state.chapters.sort(
+      (a, b) => a.bookNumber - b.bookNumber || a.chapterNumber - b.chapterNumber
+    );
     this.save();
     return {
       state: this.getState(),
@@ -498,31 +546,146 @@ class BookSeriesManager {
       bookNumber?: number;
       chapterNumber: number;
       title: string;
+      partLabel?: string;
       povCharacter?: string;
       content: string;
     }>,
     learnVoice: boolean = true
-  ): Promise<{ state: BookSeriesState; importedCount: number; learnedSummary?: string }> {
-    let importedCount = 0;
-    let lastLearned: string | undefined;
+  ): Promise<{
+    state: BookSeriesState;
+    importedCount: number;
+    importedChapters: BookSeriesChapter[];
+    learnedSummary?: string;
+  }> {
+    const now = new Date().toISOString();
+    const importedChapters: BookSeriesChapter[] = [];
 
     for (const ch of chapters) {
-      if (!ch.content || !ch.content.trim()) continue;
-      const res = await this.saveChapter({
-        bookNumber: ch.bookNumber || 1,
-        chapterNumber: ch.chapterNumber,
-        title: ch.title || `Chapter ${ch.chapterNumber}`,
-        povCharacter: ch.povCharacter || 'Zaric',
-        content: ch.content,
-        learnVoice,
-      });
-      importedCount += 1;
-      if (res.learnedSummary) lastLearned = res.learnedSummary;
+      const cleanContent = (ch.content || '').trim();
+      if (!cleanContent) continue;
+
+      const bookNumber = Math.max(1, Math.round(ch.bookNumber || 1));
+      const chapterNumber = Math.max(1, Math.round(ch.chapterNumber || 1));
+      const cleanTitle = (ch.title || '').trim() || `Chapter ${chapterNumber}`;
+      const paginated = paginateChapterText(cleanContent);
+      const targetId = `chapter-${bookNumber}-${chapterNumber}`;
+
+      const existingIdx = this.state.chapters.findIndex(
+        c =>
+          c.id === targetId ||
+          (c.bookNumber === bookNumber && c.chapterNumber === chapterNumber)
+      );
+
+      let savedChapter: BookSeriesChapter;
+      if (existingIdx !== -1) {
+        const prev = this.state.chapters[existingIdx];
+        savedChapter = {
+          ...prev,
+          bookNumber,
+          chapterNumber,
+          title: cleanTitle,
+          partLabel: ch.partLabel?.trim() || prev.partLabel || `Book ${bookNumber}`,
+          povCharacter: ch.povCharacter?.trim() || prev.povCharacter || 'Zaric',
+          content: cleanContent,
+          wordCount: paginated.wordCount,
+          pageCount: paginated.pageCount,
+          voiceLearned: learnVoice ? true : prev.voiceLearned,
+          updatedAt: now,
+        };
+        this.state.chapters[existingIdx] = savedChapter;
+      } else {
+        savedChapter = {
+          id: targetId,
+          bookNumber,
+          chapterNumber,
+          title: cleanTitle,
+          partLabel: ch.partLabel?.trim() || `Book ${bookNumber}`,
+          povCharacter: ch.povCharacter?.trim() || 'Zaric',
+          content: cleanContent,
+          wordCount: paginated.wordCount,
+          pageCount: paginated.pageCount,
+          voiceLearned: Boolean(learnVoice),
+          illustrations: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        this.state.chapters.push(savedChapter);
+      }
+
+      importedChapters.push(savedChapter);
+    }
+
+    if (importedChapters.length === 0) {
+      return {
+        state: this.getState(),
+        importedCount: 0,
+        importedChapters: [],
+      };
+    }
+
+    this.state.chapters.sort(
+      (a, b) => a.bookNumber - b.bookNumber || a.chapterNumber - b.chapterNumber
+    );
+
+    if (learnVoice) {
+      const memoryCap = importedChapters.slice(0, 10);
+      for (const ch of memoryCap) {
+        if (ch.content.length < 120 || ch.content.startsWith('Paste or upload Chapter')) continue;
+        db.addMemory({
+          category: 'project_decision',
+          content: `[Manuscript Ch. ${ch.chapterNumber}: ${ch.title}] (${ch.wordCount} words) ${ch.content.slice(0, 600)}`,
+          source: `Book Series Bulk Drop — Ch ${ch.chapterNumber}`,
+          sourceType: 'user_statement',
+          approved: true,
+          tags: ['book-series', `chapter-${ch.chapterNumber}`, 'manuscript'],
+          importance: 5,
+        });
+      }
+      if (importedChapters.length > 10) {
+        const restRange = `Ch. ${importedChapters[10].chapterNumber}–${importedChapters[importedChapters.length - 1].chapterNumber}`;
+        db.addMemory({
+          category: 'project_decision',
+          content: `[Manuscript Bulk Import] Added ${importedChapters.length - 10} more chapters (${restRange}) into Book One.`,
+          source: 'Book Series Bulk Drop',
+          sourceType: 'user_statement',
+          approved: true,
+          tags: ['book-series', 'bulk-import', 'manuscript'],
+          importance: 4,
+        });
+      }
+    }
+
+    this.save();
+
+    let lastLearned: string | undefined;
+    const substantial = importedChapters.filter(
+      c => c.content.length >= 120 && !c.content.startsWith('Paste or upload Chapter')
+    );
+    if (learnVoice && substantial.length > 0) {
+      try {
+        const sampleTitle =
+          substantial.length === 1
+            ? `Book ${substantial[0].bookNumber} Ch ${substantial[0].chapterNumber}: ${substantial[0].title}`
+            : `Bulk Drop (${substantial.length} Chapters: Ch ${substantial[0].chapterNumber}–${substantial[substantial.length - 1].chapterNumber})`;
+        const combinedExcerpt = substantial
+          .slice(0, 3)
+          .map(c => `=== Chapter ${c.chapterNumber}: ${c.title} ===\n${c.content.slice(0, 1200)}`)
+          .join('\n\n');
+        const res = await CreativeWritingEngine.learnFromInput({
+          genre: 'book',
+          sampleTitle,
+          sampleExcerpt: combinedExcerpt,
+        });
+        lastLearned = res.learnedSummary;
+      } catch {
+        // non-fatal
+      }
     }
 
     return {
       state: this.getState(),
-      importedCount,
+      importedCount: importedChapters.length,
+      importedChapters,
       learnedSummary: lastLearned,
     };
   }
@@ -588,8 +751,9 @@ Also list the characters appearing in that scene in characterNames, plus their c
 
 ${excerptByTarget}`;
 
+        const planModel = geminiQuotaGuard.pickAvailableModel(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']) || 'gemini-3.1-flash-lite';
         const response = await ai.models.generateContent({
-          model: 'gemini-3.1-flash-lite',
+          model: planModel,
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
@@ -892,9 +1056,6 @@ ${excerptByTarget}`;
     const slot = chapter.illustrations[slotIdx];
 
     const ai = this.getAi();
-    if (!ai) {
-      throw new Error('GEMINI_API_KEY is required on the server to render AI book illustrations.');
-    }
 
     const effectivePrompt = params.customPrompt?.trim() || slot.visualPrompt || slot.caption || slot.title;
     const effectiveOutfit =
@@ -922,28 +1083,63 @@ ${excerptByTarget}`;
     });
 
     const ratio = params.aspectRatio || slot.aspectRatio || '16:9';
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite-image',
-      contents: { parts: parts as any },
-      config: {
-        responseModalities: ['IMAGE', 'TEXT'],
-        imageConfig: {
-          aspectRatio: ratio,
-        },
-      },
-    });
+    const dims = ratio === '3:4' ? { w: 720, h: 960 } : ratio === '4:3' ? { w: 800, h: 600 } : { w: 960, h: 540 };
+    const anchorColors = anchors.flatMap(a => a.paletteColors || []).filter(Boolean);
+    const primaryAccent = anchorColors[0] || '#f59e0b';
+    const secondaryAccent = anchorColors[1] || '#38bdf8';
 
-    const outParts = response.candidates?.[0]?.content?.parts || [];
-    const imgPart = outParts.find((p: any) => p.inlineData?.data);
-    if (!imgPart?.inlineData?.data) {
-      throw new Error('The image model did not return image bytes for this scene.');
+    let svgMarkup = '';
+    const canTryAi = ai && !geminiQuotaGuard.isModelInCooldown('gemini-3.1-flash-lite');
+    if (canTryAi) {
+      try {
+        const aiRes = await ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents: `Create a clean, stylized anime-influenced cel-shaded SVG scene illustration (viewBox="0 0 ${dims.w} ${dims.h}", layered sky/ground gradients, warm key light, cool saturated shadows, character silhouette(s) for ${anchors.map(a => a.characterName).join(', ') || 'Zaric'}, NO photorealism). Title: "${slot.title}". Prompt: ${effectivePrompt}. Outfit: ${effectiveOutfit || 'default'}. Scenery: ${effectiveScenery || 'atmospheric dusk'}. Palette accents: ${primaryAccent}, ${secondaryAccent}. Return ONLY <svg ...>...</svg>.`,
+        });
+        const match = (aiRes.text || '').match(/<svg[\s\S]*<\/svg>/i);
+        if (match) {
+          svgMarkup = match[0];
+        }
+      } catch (err: any) {
+        geminiQuotaGuard.recordQuotaError('gemini-3.1-flash-lite', err);
+      }
     }
 
-    const mime = imgPart.inlineData.mimeType || 'image/png';
-    const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
-    const filename = `ch${chapter.chapterNumber}_p${slot.afterPage}_${Date.now()}.${ext}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!svgMarkup) {
+      const esc = (s: string) =>
+        (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const cx = Math.round(dims.w * 0.5);
+      const horizonY = Math.round(dims.h * 0.64);
+      const castLabel = esc(anchors.map(a => a.characterName).join(' · ') || chapter.povCharacter || 'Zaric');
+      const captionLabel = esc(effectivePrompt.slice(0, 86));
+      svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dims.w} ${dims.h}" width="${dims.w}" height="${dims.h}">
+  <defs>
+    <linearGradient id="bgSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131936" />
+      <stop offset="55%" stop-color="#22356b" />
+      <stop offset="100%" stop-color="${secondaryAccent}" stop-opacity="0.72" />
+    </linearGradient>
+    <radialGradient id="rimOrb" cx="50%" cy="40%" r="48%">
+      <stop offset="0%" stop-color="${primaryAccent}" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="${primaryAccent}" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="${dims.w}" height="${dims.h}" fill="url(#bgSky)" />
+  <circle cx="${cx}" cy="${Math.round(dims.h * 0.36)}" r="${Math.round(dims.h * 0.34)}" fill="url(#rimOrb)" />
+  <path d="M0 ${horizonY} Q ${Math.round(dims.w * 0.28)} ${horizonY - 58} ${Math.round(dims.w * 0.55)} ${horizonY - 18} T ${dims.w} ${horizonY - 32} L ${dims.w} ${dims.h} L 0 ${dims.h} Z" fill="#17203d" />
+  <path d="M0 ${horizonY + 38} Q ${Math.round(dims.w * 0.35)} ${horizonY + 8} ${dims.w} ${horizonY + 26} L ${dims.w} ${dims.h} L 0 ${dims.h} Z" fill="#0d1326" />
+  <path d="M${cx - 32} ${horizonY + 42} L${cx - 16} ${horizonY - 72} L${cx + 18} ${horizonY - 70} L${cx + 34} ${horizonY + 42} Z" fill="#0f172a" stroke="${primaryAccent}" stroke-width="2.5" />
+  <circle cx="${cx}" cy="${horizonY - 96}" r="22" fill="#0f172a" stroke="${primaryAccent}" stroke-width="2.5" />
+  <rect x="24" y="22" width="${dims.w - 48}" height="34" rx="8" fill="#090d1c" fill-opacity="0.78" stroke="${primaryAccent}" stroke-opacity="0.45" />
+  <text x="40" y="44" fill="${primaryAccent}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">CH. ${chapter.chapterNumber} · ${esc(slot.title.slice(0, 48))} (${castLabel})</text>
+  <rect x="24" y="${dims.h - 68}" width="${dims.w - 48}" height="48" rx="8" fill="#090d1c" fill-opacity="0.82" stroke="${secondaryAccent}" stroke-opacity="0.4" />
+  <text x="40" y="${dims.h - 39}" fill="#f4f4f5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">${captionLabel}</text>
+</svg>`;
+    }
+
+    const filename = `ch${chapter.chapterNumber}_p${slot.afterPage}_${Date.now()}.svg`.replace(/[^a-zA-Z0-9._-]/g, '_');
     this.ensureDirs();
-    fs.writeFileSync(path.join(BOOK_ART_DIR, filename), Buffer.from(imgPart.inlineData.data, 'base64'));
+    fs.writeFileSync(path.join(BOOK_ART_DIR, filename), svgMarkup, 'utf8');
     const savedImageUrl = `/api/book-series/art/${filename}`;
 
     const updatedSlot: BookIllustrationSlot = {
@@ -1045,12 +1241,17 @@ ${excerptByTarget}`;
       characterName?: string;
       faceAndBodyLock?: string;
       defaultWardrobe?: string;
+      preferredPose?: CharacterPoseId;
+      moodKeywords?: string[];
+      paletteTheme?: string;
+      paletteColors?: string[];
       lockedFromNote?: string;
     }
   ): { state: BookSeriesState; anchor: CharacterVisualAnchor } {
     const cleanId = anchorId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     const idx = this.state.characterAnchors.findIndex(a => a.id === cleanId || a.id === anchorId);
     const now = new Date().toISOString();
+    const validPoses = new Set<CharacterPoseId>(['standing', 'running', 'combat']);
 
     if (idx !== -1) {
       const prev = this.state.characterAnchors[idx];
@@ -1065,6 +1266,20 @@ ${excerptByTarget}`;
           patch.defaultWardrobe !== undefined
             ? patch.defaultWardrobe.trim()
             : prev.defaultWardrobe,
+        preferredPose:
+          patch.preferredPose && validPoses.has(patch.preferredPose)
+            ? patch.preferredPose
+            : prev.preferredPose,
+        moodKeywords: Array.isArray(patch.moodKeywords)
+          ? patch.moodKeywords.map(k => String(k).trim()).filter(Boolean).slice(0, 8)
+          : prev.moodKeywords,
+        paletteTheme:
+          patch.paletteTheme !== undefined
+            ? patch.paletteTheme.trim() || undefined
+            : prev.paletteTheme,
+        paletteColors: Array.isArray(patch.paletteColors)
+          ? patch.paletteColors.map(c => String(c).trim()).filter(Boolean).slice(0, 5)
+          : prev.paletteColors,
         lockedFromNote:
           patch.lockedFromNote !== undefined
             ? patch.lockedFromNote.trim()
@@ -1084,6 +1299,17 @@ ${excerptByTarget}`;
         patch.faceAndBodyLock?.trim() ||
         `Consistent face, jawline, eyes, skin tone, hair texture, height, and body build for ${name}.`,
       defaultWardrobe: patch.defaultWardrobe?.trim() || 'Signature story attire.',
+      preferredPose:
+        patch.preferredPose && validPoses.has(patch.preferredPose)
+          ? patch.preferredPose
+          : 'standing',
+      moodKeywords: Array.isArray(patch.moodKeywords)
+        ? patch.moodKeywords.map(k => String(k).trim()).filter(Boolean).slice(0, 8)
+        : [],
+      paletteTheme: patch.paletteTheme?.trim() || undefined,
+      paletteColors: Array.isArray(patch.paletteColors)
+        ? patch.paletteColors.map(c => String(c).trim()).filter(Boolean).slice(0, 5)
+        : undefined,
       lockedFromNote: patch.lockedFromNote?.trim(),
       updatedAt: now,
     };
@@ -1172,6 +1398,10 @@ ${excerptByTarget}`;
     outfitOverride?: string;
     sceneryOverride?: string;
     customPrompt?: string;
+    pose?: CharacterPoseId;
+    moodKeywords?: string[];
+    paletteTheme?: string;
+    paletteColors?: string[];
     aspectRatio?: '1:1' | '3:4' | '4:3' | '16:9';
     lockAsFirst?: boolean;
   }): Promise<{
@@ -1181,9 +1411,6 @@ ${excerptByTarget}`;
     lockedAsCanonical: boolean;
   }> {
     const ai = this.getAi();
-    if (!ai) {
-      throw new Error('GEMINI_API_KEY is required on the server to generate character portraits.');
-    }
 
     const rawId =
       params.anchorId?.trim() ||
@@ -1192,6 +1419,10 @@ ${excerptByTarget}`;
 
     const ensured = this.updateCharacterAnchorSpec(safeId, {
       characterName: params.characterName,
+      preferredPose: params.pose,
+      moodKeywords: params.moodKeywords,
+      paletteTheme: params.paletteTheme,
+      paletteColors: params.paletteColors,
     });
     const anchor = ensured.anchor;
 
@@ -1200,7 +1431,36 @@ ${excerptByTarget}`;
       params.outfitOverride?.trim() || anchor.defaultWardrobe || 'Signature character attire.';
     const sceneryText =
       params.sceneryOverride?.trim() ||
-      'Atmospheric rural Mississippi dusk glow with subtle stormlight rim lighting.';
+      'Atmospheric rural Mississippi dusk glow with stylized cel-shaded stormlight rim lighting.';
+
+    const chosenPose: CharacterPoseId = params.pose || anchor.preferredPose || 'standing';
+    const poseDirectiveMap: Record<CharacterPoseId, string> = {
+      standing:
+        'Full three-quarter natural standing hero stance, relaxed confident posture, face and body proportions unobstructed.',
+      running:
+        'Dynamic forward sprint/running motion mid-stride, wind catching jacket and hair, clear expressive face angled toward camera.',
+      combat:
+        'Explosive anime-inspired combat action stance, elemental aura crackling along limbs/weapon, intense focused expression.',
+    };
+
+    const moodList =
+      params.moodKeywords && params.moodKeywords.length > 0
+        ? params.moodKeywords
+        : anchor.moodKeywords || [];
+    const paletteTitle = params.paletteTheme?.trim() || anchor.paletteTheme || '';
+    const paletteSwatches =
+      params.paletteColors && params.paletteColors.length > 0
+        ? params.paletteColors
+        : anchor.paletteColors || [];
+    const moodPaletteClause = [
+      `POSE LIBRARY SELECTION: ${chosenPose.toUpperCase()} — ${poseDirectiveMap[chosenPose]}`,
+      moodList.length > 0 ? `EMOTIONAL MOOD KEYWORDS: ${moodList.join(', ')}.` : '',
+      paletteTitle || paletteSwatches.length > 0
+        ? `COLOR PALETTE THEME: ${paletteTitle || 'Custom Theme'}${paletteSwatches.length > 0 ? ` (key accents: ${paletteSwatches.join(', ')})` : ''}. Use cool saturated shadows and clean stylized cel-shaded highlights.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const anchorList = shouldUseExistingCanonicalRef
       ? [anchor]
@@ -1208,39 +1468,73 @@ ${excerptByTarget}`;
 
     const { parts } = this.buildContinuityPartsAndPrompt({
       anchors: anchorList,
-      sceneTitle: `${anchor.characterName} — Character Continuity Portrait`,
+      sceneTitle: `${anchor.characterName} — Character Continuity Portrait (${chosenPose})`,
       scenePrompt:
         params.customPrompt?.trim() ||
-        `Three-quarter character portrait of ${anchor.characterName} standing naturally in clear view so face, hair, shoulders, and body build are unmistakable.`,
+        `Three-quarter character concept portrait of ${anchor.characterName} in a ${chosenPose} pose so face, hair, shoulders, and body build remain unmistakable.`,
       outfitOverride: outfitText,
       sceneryOverride: sceneryText,
-      extraInstruction: shouldUseExistingCanonicalRef
-        ? `Keep ${anchor.characterName}'s EXACT face, eyes, hairline, jawline, skin tone, and body build from Reference Image #1, wearing ONLY the requested outfit in the requested scenery.`
-        : `Establish ${anchor.characterName}'s canonical character design clearly (clear unobstructed face, authentic proportions, natural stance).`,
+      extraInstruction: `${moodPaletteClause}\n${
+        shouldUseExistingCanonicalRef
+          ? `Keep ${anchor.characterName}'s EXACT face, eyes, hairline, jawline, skin tone, and body build from Reference Image #1, applying ONLY the requested pose, outfit, and mood palette.`
+          : `Establish ${anchor.characterName}'s canonical stylized anime-influenced character concept art cleanly (expressive eyes, crisp silhouettes, cel-shaded tones, no photorealism).`
+      }`,
     });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite-image',
-      contents: { parts: parts as any },
-      config: {
-        responseModalities: ['IMAGE', 'TEXT'],
-        imageConfig: {
-          aspectRatio: params.aspectRatio || '3:4',
-        },
-      },
-    });
+    const portraitPrimary = paletteSwatches[0] || '#f59e0b';
+    const portraitSecondary = paletteSwatches[1] || '#38bdf8';
+    let portraitSvg = '';
 
-    const outParts = response.candidates?.[0]?.content?.parts || [];
-    const imgPart = outParts.find((p: any) => p.inlineData?.data);
-    if (!imgPart?.inlineData?.data) {
-      throw new Error('The image model did not return image bytes for this character.');
+    const canUseFreePortraitAi = ai && !geminiQuotaGuard.isModelInCooldown('gemini-3.1-flash-lite');
+    if (canUseFreePortraitAi) {
+      try {
+        const aiRes = await ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents: `Create a clean stylized anime-inspired character portrait SVG (viewBox="0 0 600 800", cel-shaded highlights, cool saturated shadows, thin clean outlines, NO photorealism) for ${anchor.characterName} (${chosenPose} pose). Outfit: ${outfitText}. Scenery: ${sceneryText}. Mood: ${moodList.join(', ') || 'heroic'}. Colors: ${portraitPrimary}, ${portraitSecondary}. Return ONLY valid <svg ...>...</svg> markup.`,
+        });
+        const match = (aiRes.text || '').match(/<svg[\s\S]*<\/svg>/i);
+        if (match) {
+          portraitSvg = match[0];
+        }
+      } catch (err: any) {
+        geminiQuotaGuard.recordQuotaError('gemini-3.1-flash-lite', err);
+      }
     }
 
-    const mime = imgPart.inlineData.mimeType || 'image/png';
-    const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
-    const filename = `char_${safeId}_${Date.now()}.${ext}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!portraitSvg) {
+      const esc = (s: string) =>
+        (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      portraitSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+  <defs>
+    <linearGradient id="pBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141830" />
+      <stop offset="60%" stop-color="#1f2e5e" />
+      <stop offset="100%" stop-color="#0b0f1f" />
+    </linearGradient>
+    <radialGradient id="aura" cx="50%" cy="38%" r="46%">
+      <stop offset="0%" stop-color="${portraitPrimary}" stop-opacity="0.85" />
+      <stop offset="60%" stop-color="${portraitSecondary}" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="${portraitSecondary}" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#pBg)" />
+  <circle cx="300" cy="310" r="240" fill="url(#aura)" />
+  <path d="M170 760 L215 445 Q300 410 385 445 L430 760 Z" fill="#13192d" stroke="${portraitPrimary}" stroke-width="3" />
+  <path d="M230 450 L300 540 L370 450" fill="none" stroke="${portraitSecondary}" stroke-width="3" />
+  <circle cx="300" cy="295" r="76" fill="#182039" stroke="${portraitPrimary}" stroke-width="3" />
+  <path d="M235 275 Q300 205 365 275 Q335 245 300 250 Q265 245 235 275 Z" fill="${portraitSecondary}" opacity="0.88" />
+  <ellipse cx="274" cy="298" rx="9" ry="6" fill="${portraitPrimary}" />
+  <ellipse cx="326" cy="298" rx="9" ry="6" fill="${portraitPrimary}" />
+  <rect x="28" y="654" width="544" height="114" rx="14" fill="#080b16" fill-opacity="0.84" stroke="${portraitPrimary}" stroke-opacity="0.55" />
+  <text x="48" y="694" fill="${portraitPrimary}" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="800">${esc(anchor.characterName)}</text>
+  <text x="48" y="722" fill="#e4e4e7" font-family="ui-monospace, monospace" font-size="13">POSE: ${esc(chosenPose.toUpperCase())} · ${esc(paletteTitle || 'CEL-SHADED ANIME CANON')}</text>
+  <text x="48" y="746" fill="#a1a1aa" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">${esc(outfitText.slice(0, 72))}</text>
+</svg>`;
+    }
+
+    const filename = `char_${safeId}_${Date.now()}.svg`.replace(/[^a-zA-Z0-9._-]/g, '_');
     this.ensureDirs();
-    fs.writeFileSync(path.join(BOOK_ART_DIR, filename), Buffer.from(imgPart.inlineData.data, 'base64'));
+    fs.writeFileSync(path.join(BOOK_ART_DIR, filename), portraitSvg, 'utf8');
     const generatedImageUrl = `/api/book-series/art/${filename}`;
 
     let lockedAsCanonical = false;
@@ -1265,6 +1559,36 @@ ${excerptByTarget}`;
       generatedImageUrl,
       lockedAsCanonical,
     };
+  }
+
+  public async generateMissingCharacterPortraits(limit: number = 4): Promise<{
+    state: BookSeriesState;
+    generatedIds: string[];
+    errors: Array<{ id: string; error: string }>;
+  }> {
+    const missing = this.state.characterAnchors.filter(a => !a.canonicalImageUrl).slice(0, Math.max(1, limit));
+    const generatedIds: string[] = [];
+    const errors: Array<{ id: string; error: string }> = [];
+
+    for (const anchor of missing) {
+      try {
+        await this.generateCharacterAnchorPortrait({
+          anchorId: anchor.id,
+          characterName: anchor.characterName,
+          pose: anchor.preferredPose || 'standing',
+          moodKeywords: anchor.moodKeywords,
+          paletteTheme: anchor.paletteTheme,
+          paletteColors: anchor.paletteColors,
+          aspectRatio: '3:4',
+          lockAsFirst: true,
+        });
+        generatedIds.push(anchor.id);
+      } catch (err: any) {
+        errors.push({ id: anchor.id, error: err?.message || 'Generation failed' });
+      }
+    }
+
+    return { state: this.getState(), generatedIds, errors };
   }
 
   public async draftChapterWithZaric(params: {
@@ -1298,9 +1622,15 @@ ${excerptByTarget}`;
 
     let draftedText = '';
     if (ai) {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Series: ${this.state.seriesTitle}
+      const draftModels = geminiQuotaGuard.pickPreferredModels([
+        'gemini-3.1-flash-lite',
+        'gemini-4-hydrogen',
+      ]);
+      for (const draftModel of draftModels) {
+        try {
+          const response = await ai.models.generateContent({
+            model: draftModel,
+            contents: `Series: ${this.state.seriesTitle}
 Book ${bookNumber}: ${this.state.currentBookTitle}
 Target Chapter: Chapter ${chapterNumber} — "${params.title}"
 POV Character: ${params.povCharacter || 'Zaric'}
@@ -1315,15 +1645,26 @@ AUTHOR DIRECTION FOR THIS CHAPTER:
 ${params.direction}
 
 Write the full chapter cleanly in the author's established voice without preamble or meta commentary.`,
-        config: {
-          systemInstruction: `You are Zaric's Book Series Co-Writer. Match the author's prose rhythm, emotional truth, and character canon from their uploaded chapters.\n\n${styleBlock}`,
-        },
-      });
-      draftedText = (response.text || '').trim();
+            config: {
+              systemInstruction: `You are Zaric's Book Series Co-Writer. Match the author's prose rhythm, emotional truth, and character canon from their uploaded chapters.\n\n${styleBlock}`,
+            },
+          });
+          draftedText = (response.text || '').trim();
+          if (draftedText) break;
+        } catch (err: any) {
+          const q = geminiQuotaGuard.recordQuotaError(draftModel, err);
+          if (q.isQuota) continue;
+          throw err;
+        }
+      }
     }
 
     if (!draftedText) {
-      draftedText = `${params.title}\n\n[Draft Direction: ${params.direction}]\n\nConnect Gemini API key to generate full multi-page continuation prose matching your uploaded chapters.`;
+      draftedText = `${params.title}\n\n[Draft Direction: ${params.direction}]\n\n${
+        ai
+          ? geminiQuotaGuard.getCooldownNotice(['gemini-4-hydrogen', 'gemini-3.1-flash-lite'])
+          : 'Connect Gemini API key to generate full multi-page continuation prose matching your uploaded chapters.'
+      }`;
     }
 
     const saved = await this.saveChapter({
@@ -1367,9 +1708,21 @@ Write the full chapter cleanly in the author's established voice without preambl
       .map(c => `=== CHAPTER ${c.chapterNumber}: ${c.title} ===\n${c.content.slice(0, 6500)}`)
       .join('\n\n');
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
-      contents: `Analyze these real chapters from "${this.state.seriesTitle}" and extract the structured Universe Bible so the author can expand this story into a complete universe and AI game world.
+    const extractModels = geminiQuotaGuard.pickPreferredModels([
+      'gemini-3.1-flash-lite',
+      'gemini-4-hydrogen',
+    ]);
+    if (extractModels.length === 0) {
+      throw new Error(geminiQuotaGuard.getCooldownNotice(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']));
+    }
+
+    let response: any = null;
+    let extractErr: unknown = null;
+    for (const extractModel of extractModels) {
+      try {
+        response = await ai.models.generateContent({
+          model: extractModel,
+          contents: `Analyze these real chapters from "${this.state.seriesTitle}" and extract the structured Universe Bible so the author can expand this story into a complete universe and AI game world.
 
 Identify important:
 - realm
@@ -1383,14 +1736,14 @@ Identify important:
 
 MANUSCRIPT CHAPTERS:
 ${combinedText.slice(0, 22000)}`,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            entries: {
-              type: Type.ARRAY,
-              items: {
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                entries: {
+                  type: Type.ARRAY,
+                  items: {
                 type: Type.OBJECT,
                 properties: {
                   category: { type: Type.STRING },
@@ -1404,10 +1757,24 @@ ${combinedText.slice(0, 22000)}`,
               },
             },
           },
-          required: ['entries'],
-        },
-      },
-    });
+              required: ['entries'],
+            },
+          },
+        });
+        if (response?.text) break;
+      } catch (err: any) {
+        extractErr = err;
+        const q = geminiQuotaGuard.recordQuotaError(extractModel, err);
+        if (q.isQuota) continue;
+        throw err;
+      }
+    }
+
+    if (!response) {
+      throw new Error(
+        geminiQuotaGuard.formatReadableError(extractErr, 'Could not extract universe lore from chapters.')
+      );
+    }
 
     const parsed = JSON.parse(response.text || '{}');
     const items = Array.isArray(parsed.entries) ? parsed.entries : [];
@@ -1505,6 +1872,136 @@ ${combinedText.slice(0, 22000)}`,
     return this.getState();
   }
 
+  public async illustrateChaptersBatch(params?: {
+    chapterIds?: string[];
+    bookNumber?: number;
+    everyNPages?: number;
+    aspectRatio?: '16:9' | '4:3' | '3:4';
+    maxImages?: number;
+  }): Promise<{
+    state: BookSeriesState;
+    plannedChaptersCount: number;
+    generatedCount: number;
+    remainingMissingCount: number;
+    quotaExhausted: boolean;
+    errors: Array<{ chapterId: string; slotId?: string; error: string }>;
+  }> {
+    const bookNumber = Math.max(1, Math.round(params?.bookNumber || 1));
+    const maxImages = Math.max(1, Math.min(20, Math.round(params?.maxImages || 8)));
+    const targetIds = Array.isArray(params?.chapterIds) && params.chapterIds.length > 0
+      ? new Set(params.chapterIds)
+      : null;
+
+    const candidates = [...this.state.chapters]
+      .filter(c => (c.bookNumber || 1) === bookNumber && (c.content || '').trim().length > 0)
+      .filter(c => !targetIds || targetIds.has(c.id))
+      .sort((a, b) => a.chapterNumber - b.chapterNumber);
+
+    if (candidates.length === 0) {
+      throw new Error('No uploaded or drafted chapters matched to illustrate.');
+    }
+
+    let plannedChaptersCount = 0;
+    let generatedCount = 0;
+    let quotaExhausted = false;
+    const errors: Array<{ chapterId: string; slotId?: string; error: string }> = [];
+
+    for (const ch of candidates) {
+      const fresh = this.state.chapters.find(c => c.id === ch.id);
+      if (!fresh) continue;
+      if (!fresh.illustrations || fresh.illustrations.length === 0) {
+        try {
+          await this.planIllustrationsForChapter({
+            chapterId: fresh.id,
+            everyNPages: params?.everyNPages || this.state.artEveryNPages || 2,
+            aspectRatio: params?.aspectRatio || '16:9',
+          });
+          plannedChaptersCount += 1;
+        } catch (err: any) {
+          errors.push({ chapterId: fresh.id, error: err?.message || 'Art plan failed' });
+        }
+      }
+    }
+
+    for (const ch of candidates) {
+      if (generatedCount >= maxImages || quotaExhausted) break;
+      const fresh = this.state.chapters.find(c => c.id === ch.id);
+      if (!fresh) continue;
+      const unrendered = (fresh.illustrations || []).filter(sl => !sl.imageUrl);
+      for (const slot of unrendered) {
+        if (generatedCount >= maxImages || quotaExhausted) break;
+        try {
+          await this.generateIllustrationForSlot({
+            chapterId: fresh.id,
+            slotId: slot.id,
+            aspectRatio: params?.aspectRatio || slot.aspectRatio || '16:9',
+          });
+          generatedCount += 1;
+        } catch (err: any) {
+          const msg = err?.message || 'Illustration rendering failed';
+          errors.push({ chapterId: fresh.id, slotId: slot.id, error: msg });
+          if (err?.status === 429 || /429|RESOURCE_EXHAUSTED|quota/i.test(msg)) {
+            quotaExhausted = true;
+            break;
+          }
+        }
+      }
+    }
+
+    let remainingMissingCount = 0;
+    for (const ch of candidates) {
+      const fresh = this.state.chapters.find(c => c.id === ch.id);
+      if (!fresh) continue;
+      remainingMissingCount += (fresh.illustrations || []).filter(sl => !sl.imageUrl).length;
+    }
+
+    return {
+      state: this.getState(),
+      plannedChaptersCount,
+      generatedCount,
+      remainingMissingCount,
+      quotaExhausted,
+      errors,
+    };
+  }
+
+  private applyPublishMetadataSnapshot(options?: BookPublishOptions) {
+    if (!options) return;
+    const prev = this.state.publishMeta || { authorName: 'Zaric Author' };
+    this.state.publishMeta = {
+      ...prev,
+      ...(options.authorName !== undefined ? { authorName: options.authorName.trim() || prev.authorName } : {}),
+      ...(options.subtitle !== undefined ? { subtitle: options.subtitle } : {}),
+      ...(options.description !== undefined ? { description: options.description } : {}),
+      ...(options.publisherName !== undefined ? { publisherName: options.publisherName } : {}),
+      ...(options.isbn !== undefined ? { isbn: options.isbn } : {}),
+      ...(options.language !== undefined ? { language: options.language } : {}),
+      ...(options.dedication !== undefined ? { dedication: options.dedication } : {}),
+      ...(options.copyrightYear !== undefined ? { copyrightYear: options.copyrightYear } : {}),
+      ...(options.trimSize !== undefined ? { trimSize: options.trimSize } : {}),
+      ...(options.coverImageUrl !== undefined ? { coverImageUrl: options.coverImageUrl } : {}),
+      lastPublishedAt: new Date().toISOString(),
+    };
+    if (options.title && options.title.trim()) {
+      this.state.currentBookTitle = options.title.trim().slice(0, 160);
+    }
+    this.save();
+  }
+
+  public publishEpub(options: BookPublishOptions = {}, persistMeta: boolean = true) {
+    if (persistMeta) {
+      this.applyPublishMetadataSnapshot(options);
+    }
+    return buildEpubBook(this.getState(), options, BOOK_ART_DIR);
+  }
+
+  public async publishPdf(options: BookPublishOptions = {}, persistMeta: boolean = true) {
+    if (persistMeta) {
+      this.applyPublishMetadataSnapshot(options);
+    }
+    return buildPdfBook(this.getState(), options, BOOK_ART_DIR);
+  }
+
   public exportForCloudSync() {
     return {
       seriesTitle: this.state.seriesTitle,
@@ -1512,8 +2009,9 @@ ${combinedText.slice(0, 22000)}`,
       seriesPremise: this.state.seriesPremise,
       artStyleGuide: this.state.artStyleGuide,
       artEveryNPages: this.state.artEveryNPages,
+      publishMeta: this.state.publishMeta,
       updatedAt: this.state.updatedAt,
-      chapters: this.state.chapters.slice(0, 30).map(ch => ({
+      chapters: this.state.chapters.slice(0, 60).map(ch => ({
         ...ch,
         content: (ch.content || '').slice(0, 14000),
       })),
@@ -1532,6 +2030,9 @@ ${combinedText.slice(0, 22000)}`,
       if (typeof incoming.seriesPremise === 'string') this.state.seriesPremise = incoming.seriesPremise;
       if (typeof incoming.artStyleGuide === 'string') this.state.artStyleGuide = incoming.artStyleGuide;
       if (typeof incoming.artEveryNPages === 'number') this.state.artEveryNPages = incoming.artEveryNPages;
+      if (incoming.publishMeta && typeof incoming.publishMeta === 'object') {
+        this.state.publishMeta = incoming.publishMeta;
+      }
     }
     if (Array.isArray(incoming.chapters)) {
       const chMap = new Map(this.state.chapters.map(c => [c.id, c]));

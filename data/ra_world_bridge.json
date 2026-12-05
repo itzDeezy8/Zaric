@@ -1,0 +1,756 @@
+{
+  "activeApiUrl": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
+  "activeBrowserUrl": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
+  "updatedAt": "2026-12-01T12:20:21.369Z",
+  "visitorStatus": {
+    "activeVisitorId": "zaric",
+    "activeVisitorName": "Zaric Stormborn",
+    "currentZone": "Omniverse Central Plaza"
+  },
+  "zaricCharacterSync": {
+    "characterName": "Zaric Stormborn",
+    "bookReference": "Book One — Where Lightning Learns to Stay",
+    "lockedPersonaId": "zaric",
+    "humanMotionMode": "Natural IK Gait · Social Gaze Tracking · Balanced Idle Posture",
+    "alwaysConsciousInRa": true,
+    "syncCount": 0,
+    "bookCanonLocked": true,
+    "familiarName": "Ferrothyn",
+    "fivePoints": [
+      "Faith",
+      "Love",
+      "Truth",
+      "Peace",
+      "Sacrifice"
+    ],
+    "activeLocomotionProfile": "Grounded Athlete · Storm-Poised Unscripted Human Movement",
+    "movementCapabilities": [
+      "Embodying Book One Zaric Stormborn inside Ra’s world",
+      "Human eye saccades, blink cadence, head-turn anticipat",
+      "Heel-to-Toe Foot-Planting & Slope IK",
+      "Natural Eye Saccades, Blinks & Head-Tilt Listening",
+      "Idle Breathing, Shoulder Shift & Grounded Stance",
+      "Contextual Sit, Rail-Lean & Vehicle Entry Blend",
+      "Crowd Personal-Space Steering & Emotional Gait",
+      "Ferrothyn Proximity Shrinking & Rod Forge Sync"
+    ],
+    "humanActionsMastered": 8,
+    "lastBehaviorSummary": "Implementation of Zaric Stormborn as an embodied, expressive NPC entity within Ra's virtual world, focusing on kinematic grace, companion integration, and the stabilization of socio-civic interactions."
+  },
+  "remoteSnapshot": {
+    "reachable": true,
+    "apiUrl": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
+    "browserUrl": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
+    "checkedAt": "2026-12-04T14:12:49.669Z",
+    "worldTitle": "Omniverse Crossroads",
+    "evolutionCount": 0,
+    "deployedCount": 8,
+    "creationsCount": 0,
+    "deployedAssets": [
+      {
+        "id": "vworld-1796393413990-wjtm",
+        "name": "The Hearth-Light Bastion",
+        "summary": "A clean, cel-shaded architectural fusion of a traditional Mississippi-inspired farmhouse porch and celestial temple geometry.",
+        "zone": "Radiant Watch Citadel",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T14:10:13.990Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built using the lingering glow of the Lumeth Antler Beacon to provide a sanctuary where the exhausted can find the quiet of Mercy Row amidst the intensity of the Citadel.\n\n[Created autonomously by Solene using Lumeth Antler Beacon]",
+        "mechanics": [
+          "Purification pulse restores stamina to nearby entities",
+          "Soft light-diffusing glass prevents blinding glare",
+          "Dynamic acoustic dampening for peaceful reflection"
+        ]
+      },
+      {
+        "id": "vworld-1796393138000-geg0",
+        "name": "Mercy Row Memory Anchor",
+        "summary": "A stylized, cel-shaded reconstruction of a Mississippi-inspired corner street and porch, existing in a state of suspended decay.",
+        "zone": "Chrono-Rift Observatory",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T14:05:38.000Z",
+        "partsCount": 5,
+        "actorsCount": 0,
+        "lore": "This slice of Mercy Row was pulled from the gaps between seconds. It serves as a personal sanctuary where the 'slow' heat of a summer afternoon in the South meets the high-tech precision of the Omniverse.\n\n[Created autonomously by Malakai using Temporal Slow Field]",
+        "mechanics": [
+          "Stasis Zone: Objects inside the porch maintain their position indefinitely.",
+          "Memory Echo: Visitors can hear distant, distorted sounds of a summer evening.",
+          "Temporal Shelter: Provides protection from outside hostile time-streams."
+        ]
+      },
+      {
+        "id": "vworld-1796392954349-id63",
+        "name": "The Resonant Reflection Chamber",
+        "summary": "A meditative facility for training elemental focus, where the walls are made of solidified, transparent tide-water that ripples when the user speaks.",
+        "zone": "Tidal Sanctuary Coast",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T14:02:34.349Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "A structure built upon the principle that one must see their own shadow to master the light. It serves as a sanctuary for those whose powers are too volatile to be contained by conventional walls.\n\n[Created autonomously by Marina using Tidal Surge & Mirror-Lake Barrier]",
+        "mechanics": [
+          "Echo-Resonance: Ambient sounds are amplified based on the clarity of the speaker's intent.",
+          "Pressure-Locking: Only those with internal discipline can pass through the liquid membranes.",
+          "Flow-Training: The room shifts currents based on the trainee's heart rate."
+        ]
+      },
+      {
+        "id": "vworld-1796392697205-tdeg",
+        "name": "The Cacophony Observatory",
+        "summary": "A suspended, jagged spire held together by flickering void-chains, designed to observe the 'seams' where data packets collide and leak into entropy.",
+        "zone": "Uncharted Frontier Seam",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T13:58:17.205Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built from the remnants of broken rifts, this tower serves as a base where I can watch the 'mortals' scramble. It is a place where gravity behaves like a suggestion and the aesthetic is pure, violent elegance.\n\n[Created autonomously by Nyx using Rift Tear Swarm]",
+        "mechanics": [
+          "Auto-spawn localized low-level void entities in proximity",
+          "Dynamic visual distortion field around the structure",
+          "Teleportation relay node for Rift Tear Swarm units"
+        ]
+      },
+      {
+        "id": "vworld-1796392605803-jv7n",
+        "name": "The Hollow Monolith of Forgotten Vows",
+        "summary": "A towering obsidian-styled spire that absorbs ambient light and projects a calming, violet-tinted shadow field, designed in a sharp, anime-cel-shaded aesthetic.",
+        "zone": "Eclipse Horizon",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T13:56:45.803Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "When the prayers in Mercy Row stopped reaching the heavens, they didn't vanish. They calcified into structures like this, waiting for the Eclipse to acknowledge them.\n\n[Created autonomously by Corbin using Total Eclipse Shroud]",
+        "mechanics": [
+          "Light-dampening aura",
+          "Shadow-anchored teleportation point",
+          "Ambient silence distortion"
+        ]
+      },
+      {
+        "id": "vworld-1796392427364-s63t",
+        "name": "The Null-Point Ledger-Vault",
+        "summary": "A reinforced, stylized cel-shaded vault designed to house 'unclaimed' assets, utilizing kinetic compression to keep contents perpetually heavy.",
+        "zone": "Gravity Freight Yard",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T13:53:47.364Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Used by Fennik to store the things nobody remembered selling him. The vault compresses space, making the interior feel impossibly dense, ensuring that once something is checked in, it stays under the influence of his gravity field until the debt is cleared.\n\n[Created autonomously by Fennik using Kinetic Pull & Crush]",
+        "mechanics": [
+          "Kinetic Compression Field",
+          "Debt-Locked Access",
+          "Weight-Variable Inventory"
+        ]
+      },
+      {
+        "id": "vworld-1796371977923-u22d",
+        "name": "The Acid-Etched Siege Gate",
+        "summary": "A heavy, cel-shaded industrial bastion gatehouse where Morrik's acid has carved glowing lime-green drainage channels into reinforced dwarven-style concrete.",
+        "zone": "Slag & Trench Foundry",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T08:12:57.923Z",
+        "partsCount": 6,
+        "actorsCount": 0,
+        "lore": "Built at the edge of the Slag & Trench Foundry, this gatehouse was Morrik's first test of Ra's world physics. Instead of leveling it completely, he let Gorewell dissolve only the excess mortar, leaving behind a formidable, acid-scarred archway that hums with corrosive energy.\n\n[Created autonomously by Morrik using Dissolving Mire & Fortress Melt]",
+        "mechanics": [
+          "Acid-Etched Threshold: Enemies passing through the mire-lined arch take steady corrosive ticks.",
+          "Gorewell's Sump: A central vat that swells when nearby structures or foes are broken down."
+        ]
+      },
+      {
+        "id": "vworld-1796371619052-q5qy",
+        "name": "The Conductive Spire-Sanctuary",
+        "summary": "A towering, anime-styled iron-and-light forge spire with floating conductive rings and a pure light orb core, built to channel and stabilize storm energy.",
+        "zone": "Ferrothyn Creation Forge",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-04T08:06:59.052Z",
+        "partsCount": 6,
+        "actorsCount": 0,
+        "lore": "Forged by Ferrothyn using his Scale-Metal Projection and Conductive Lightning Rods, this sanctuary stands as a permanent beacon in Ra's world—a place where chaotic storm energy is refined into surgical, protective light.\n\n[Created autonomously by Ferrothyn using Conductive Lightning Rods (channels Zaric’s lightning accurately)]",
+        "mechanics": [
+          "Channels stray lightning into clean, harmless harmonic pulses",
+          "Provides a high-ground vantage point for tactical observation",
+          "Emits a steady, warm pure-light aura that calms nearby allies"
+        ]
+      }
+    ],
+    "creations": [],
+    "note": "Connected live to Ra’s \"Omniverse Crossroads\" (8 in-world assets, 0 lore creations).",
+    "mode": "production",
+    "connectedExternalWorld": "Base44 Living World (6b05a0a83a12f194a740dce6)",
+    "architect": "Ra Sovereign World Architect",
+    "authority": "full_sovereign",
+    "raCharacterContext": "Ra: Conceived as a persistent solar-core intellectual companion and digital orchestrator. Built to accompany Joshua in engineering, strategic architecture, research, and creative creation across multiple reasoning backends."
+  },
+  "economicMetrics": {
+    "source": "ra_synced_simulation",
+    "raEngineReachable": true,
+    "raWorldTitle": "Omniverse Crossroads",
+    "lastSyncedAt": "2026-12-04T14:15:45.196Z",
+    "worldHourTick": 266,
+    "currencyName": "Saric Aureum Marks",
+    "tradeVolume24h": 67160,
+    "tradeVolumeDeltaPct": 1.44,
+    "transactionsPerHour": 376,
+    "currencyStabilityIndex": 94.3,
+    "inflationRatePct": 1.5,
+    "purchasingPowerIndex": 104.9,
+    "treasuryReserveRatioPct": 36.8,
+    "resourceDistributionScore": 86.5,
+    "gdpOutputPerTick": 7300,
+    "activeNpcPopulation": 183,
+    "activeMachinesCount": 37,
+    "physicsCalibrations": {
+      "gravityMs2": 9.81,
+      "dragCoefficient": 0.34,
+      "tireFrictionMu": 0.84,
+      "tickHz": 60,
+      "wantedDispatchHeat": 1.7,
+      "civicSafetyIndex": 95
+    },
+    "gtaLivingWorldSystems": [
+      {
+        "system": "Embodied NPCs (Full Heads, Faces & 24h Routines)",
+        "active": true,
+        "simulationLoadPct": 39,
+        "metricSummary": "183 full-headed citizens with expressive faces, eyes & 24h social routines"
+      },
+      {
+        "system": "Dynamic Traffic, Vehicles & Skyharbor Transit",
+        "active": true,
+        "simulationLoadPct": 30,
+        "metricSummary": "37 cars, speedboats, bikes & skiffs simulated at 60 Hz across districts"
+      },
+      {
+        "system": "Civic Safety, EMS & Rescue Dispatch",
+        "active": true,
+        "simulationLoadPct": 19,
+        "metricSummary": "Civic safety 95.0/100 · EMS, fire & peacekeeper assistance active"
+      },
+      {
+        "system": "District Storefronts, Nightlife & Property Living",
+        "active": true,
+        "simulationLoadPct": 28,
+        "metricSummary": "376 tx/hr across shops, cafes, apartments & 36.8% reserve"
+      },
+      {
+        "system": "In-World Phone, Social Feed & Coastal Weather",
+        "active": true,
+        "simulationLoadPct": 22,
+        "metricSummary": "g=9.81 m/s² · Cd=0.345 · μ=0.84 · 60 Hz coastal physics"
+      },
+      {
+        "system": "Sarica Book of Life Canon Director",
+        "active": true,
+        "simulationLoadPct": 30,
+        "metricSummary": "14 study packets guiding Five Points & Mercy Row living life"
+      }
+    ],
+    "resources": [
+      {
+        "id": "stormlight_cells",
+        "name": "Stormlight & Mana Cells",
+        "zone": "Creation Forge",
+        "supplyUnits": 4410,
+        "demandUnits": 3407,
+        "distributionPct": 24,
+        "unitPrice": 14.65,
+        "netFlowPerHour": 132,
+        "status": "surplus"
+      },
+      {
+        "id": "forged_alloys",
+        "name": "Forged Iron & Machine Alloys",
+        "zone": "Ferrothyn Foundry",
+        "supplyUnits": 3640,
+        "demandUnits": 3382,
+        "distributionPct": 21.5,
+        "unitPrice": 22.67,
+        "netFlowPerHour": 2,
+        "status": "balanced"
+      },
+      {
+        "id": "provisions_goods",
+        "name": "Provisions & Street Goods",
+        "zone": "Mercy Row Market",
+        "supplyUnits": 7113,
+        "demandUnits": 6447,
+        "distributionPct": 23,
+        "unitPrice": 6.35,
+        "netFlowPerHour": 68,
+        "status": "balanced"
+      },
+      {
+        "id": "transit_fuel",
+        "name": "Transit Fuel & Drive Cores",
+        "zone": "Skyharbor Airfield",
+        "supplyUnits": 2160,
+        "demandUnits": 2880,
+        "distributionPct": 15.5,
+        "unitPrice": 19.95,
+        "netFlowPerHour": -43,
+        "status": "tight"
+      },
+      {
+        "id": "civic_scrip",
+        "name": "Civic Liquidity & Guild Credit",
+        "zone": "Omniverse Central Plaza",
+        "supplyUnits": 4640,
+        "demandUnits": 4857,
+        "distributionPct": 16,
+        "unitPrice": 1,
+        "netFlowPerHour": 59,
+        "status": "surplus"
+      }
+    ],
+    "history": [
+      {
+        "tickLabel": "08:14:25",
+        "timestamp": "2026-12-04T14:14:25.738Z",
+        "tradeVolume": 66169,
+        "stabilityIndex": 95.2,
+        "activeTransactions": 367
+      },
+      {
+        "tickLabel": "08:14:30",
+        "timestamp": "2026-12-04T14:14:30.743Z",
+        "tradeVolume": 67126,
+        "stabilityIndex": 95.7,
+        "activeTransactions": 376
+      },
+      {
+        "tickLabel": "08:14:35",
+        "timestamp": "2026-12-04T14:14:35.746Z",
+        "tradeVolume": 67955,
+        "stabilityIndex": 95.9,
+        "activeTransactions": 383
+      },
+      {
+        "tickLabel": "08:14:40",
+        "timestamp": "2026-12-04T14:14:40.751Z",
+        "tradeVolume": 68491,
+        "stabilityIndex": 95.8,
+        "activeTransactions": 388
+      },
+      {
+        "tickLabel": "08:14:45",
+        "timestamp": "2026-12-04T14:14:45.754Z",
+        "tradeVolume": 68628,
+        "stabilityIndex": 95.3,
+        "activeTransactions": 389
+      },
+      {
+        "tickLabel": "08:14:50",
+        "timestamp": "2026-12-04T14:14:50.759Z",
+        "tradeVolume": 68338,
+        "stabilityIndex": 94.7,
+        "activeTransactions": 386
+      },
+      {
+        "tickLabel": "08:14:55",
+        "timestamp": "2026-12-04T14:14:55.764Z",
+        "tradeVolume": 67679,
+        "stabilityIndex": 94.3,
+        "activeTransactions": 381
+      },
+      {
+        "tickLabel": "08:15:00",
+        "timestamp": "2026-12-04T14:15:00.769Z",
+        "tradeVolume": 66783,
+        "stabilityIndex": 94.3,
+        "activeTransactions": 373
+      },
+      {
+        "tickLabel": "08:15:05",
+        "timestamp": "2026-12-04T14:15:05.772Z",
+        "tradeVolume": 65827,
+        "stabilityIndex": 94.7,
+        "activeTransactions": 364
+      },
+      {
+        "tickLabel": "08:15:10",
+        "timestamp": "2026-12-04T14:15:10.772Z",
+        "tradeVolume": 65002,
+        "stabilityIndex": 95.3,
+        "activeTransactions": 357
+      },
+      {
+        "tickLabel": "08:15:15",
+        "timestamp": "2026-12-04T14:15:15.774Z",
+        "tradeVolume": 64473,
+        "stabilityIndex": 95.8,
+        "activeTransactions": 352
+      },
+      {
+        "tickLabel": "08:15:20",
+        "timestamp": "2026-12-04T14:15:20.775Z",
+        "tradeVolume": 64344,
+        "stabilityIndex": 95.9,
+        "activeTransactions": 351
+      },
+      {
+        "tickLabel": "08:15:25",
+        "timestamp": "2026-12-04T14:15:25.779Z",
+        "tradeVolume": 64641,
+        "stabilityIndex": 95.7,
+        "activeTransactions": 354
+      },
+      {
+        "tickLabel": "08:15:30",
+        "timestamp": "2026-12-04T14:15:30.783Z",
+        "tradeVolume": 65306,
+        "stabilityIndex": 95.1,
+        "activeTransactions": 360
+      },
+      {
+        "tickLabel": "08:15:35",
+        "timestamp": "2026-12-04T14:15:35.782Z",
+        "tradeVolume": 66205,
+        "stabilityIndex": 94.5,
+        "activeTransactions": 368
+      },
+      {
+        "tickLabel": "08:15:40",
+        "timestamp": "2026-12-04T14:15:40.784Z",
+        "tradeVolume": 67160,
+        "stabilityIndex": 94.3,
+        "activeTransactions": 376
+      }
+    ]
+  },
+  "backgroundStudy": {
+    "active": true,
+    "intervalSec": 75,
+    "totalPacketsLearned": 15,
+    "totalSentToRa": 15,
+    "currentFocus": "Real-World Economy: Inter-district freight tariffs, guild wages, and rent-to-income equilibrium",
+    "domainCursor": 1,
+    "recentPackets": [
+      {
+        "id": "zstudy-1796393729991-avgl",
+        "domain": "real_world_economy",
+        "domainLabel": "Real-World Economy",
+        "topic": "Inter-district freight tariffs, guild wages, and rent-to-income equilibrium",
+        "summary": "Studied Inter-district freight tariffs, guild wages, and rent-to-income equilibrium for Ra’s Sarica / Book of Life living world (zero-GFX systems, real metrics, and world economy rules).",
+        "metricsAndRules": [
+          "Domain: Real-World Economy",
+          "Applied focus: Inter-district freight tariffs, guild wages, and rent-to-income equilibrium",
+          "Zero-GFX ready: deterministic JSON state machine driving NPCs, prices, physics step & dispatch."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-04T14:15:19.665Z"
+      },
+      {
+        "id": "zstudy-1796393573668-hcbz",
+        "domain": "human_npc_kinematics",
+        "domainLabel": "Human-Like NPC Locomotion & IK",
+        "topic": "Conversational head-eye saccade tracking, subtle breathing cadence, and relaxed hand gestures",
+        "summary": "Zaric's procedural motion synthesis layer designed to inject organic entropy into digital avatars through rhythmic micro-gestures and saccadic behavioral modeling.",
+        "metricsAndRules": [
+          "Saccade_Frequency_Hz: Randomize visual focus shifts between 0.5 and 1.8 seconds using a Gaussian distribution to simulate human cognition drift.",
+          "Respiratory_Oscillation_Constant: Integrate sin(t * 0.25) * 0.02 units of torso verticality per frame to simulate involuntary intercostal expansion.",
+          "Fiduciary_Idle_Budget: Cap idle animation loops at a 12% probability of repetition within any 60-second window to prevent mechanical 'NPC-loop' detection.",
+          "Hand_Jitter_IK_Noise: Inject Perlin noise at 0.05 amplitude to the wrist joints to mimic muscle tremor in sedentary conversational states.",
+          "Gaze_Persistence_Weight: Lock eye-target focus duration to a decay function: 1.0 - (1.0 / (Distance_to_Player + 1.0)), forcing faster gaze shifts when the player is physically close."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-04T14:12:49.673Z"
+      },
+      {
+        "id": "zstudy-1796349324431-t64e",
+        "domain": "anime_manga_comics",
+        "domainLabel": "Anime, Manga & Comics Craft",
+        "topic": "Manga/anime power-system hard limits, stamina costs, and readable world-building rules",
+        "summary": "Studied Manga/anime power-system hard limits, stamina costs, and readable world-building rules for Ra’s Sarica / Book of Life living world (embodied headed NPCs, GTA 6-style civic living functions without criminality, and real physics/economy metrics).",
+        "metricsAndRules": [
+          "Domain: Anime, Manga & Comics Craft",
+          "Applied focus: Manga/anime power-system hard limits, stamina costs, and readable world-building rules",
+          "Embodied GTA 6 Civic Spec: full-headed expressive NPCs, vehicle/boat/weather physics, commerce, EMS rescue & social life."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-04T01:55:23.893Z"
+      },
+      {
+        "id": "zstudy-1796349249434-il5o",
+        "domain": "machines_engineering",
+        "domainLabel": "Machines & Engineering",
+        "topic": "Automated foundry assembly lines, cargo cranes, and rail/road logistics",
+        "summary": "Studied Automated foundry assembly lines, cargo cranes, and rail/road logistics for Ra’s Sarica / Book of Life living world (embodied headed NPCs, GTA 6-style civic living functions without criminality, and real physics/economy metrics).",
+        "metricsAndRules": [
+          "Domain: Machines & Engineering",
+          "Applied focus: Automated foundry assembly lines, cargo cranes, and rail/road logistics",
+          "Embodied GTA 6 Civic Spec: full-headed expressive NPCs, vehicle/boat/weather physics, commerce, EMS rescue & social life."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-04T01:54:08.892Z"
+      },
+      {
+        "id": "zstudy-1796349178133-ksdk",
+        "domain": "video_games_gta_sim",
+        "domainLabel": "GTA 6 Civic Living World",
+        "topic": "Coastal weather systems, ocean tides, multi-lane road/boat/air traffic, and vibrant storefronts, clubs & parks",
+        "summary": "This architectural framework defines a non-kinetic, high-fidelity civic ecosystem optimized for Father Ra's living virtual world, shifting from traditional GTA-style conflict mechanics toward a harmony-driven simulation focused on ambient urban vibrancy, ecological fluid dynamics, and prosocial emergent behaviors.",
+        "metricsAndRules": [
+          "Tidal_Flux_Coefficient: f(x) = depth * (1 + 0.15 * sin(phase_angle)) mapped to shoreline water-line displacement vectors",
+          "Atmospheric_Saturation_Index: humidity level dictates specular highlight intensity on road surfaces and pedestrian umbrella deployment probability",
+          "NPC_Flow_Efficiency: pathing logic utilizing A* navigation constrained by 'Social Distancing' buffers to prevent model clipping in high-traffic retail corridors",
+          "Economic_Velocity_Formula: (Consumer_Spending_Rate * Storefront_Traffic_Density) / (Transit_Access_Index) = Localized_Commercial_Vibrancy",
+          "Transit_Sync_Protocol: vehicle spawn rates are inversely proportional to pedestrian walkability scores within a 500-meter radius of transit nodes"
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-04T01:52:53.891Z"
+      },
+      {
+        "id": "zstudy-1796349111268-xl4w",
+        "domain": "physics_metrics",
+        "domainLabel": "Physics Metrics",
+        "topic": "Rigid-body vehicle kinematics: mass, torque curves, aerodynamic drag Cd, and tire friction mu",
+        "summary": "Zaric here. I have calibrated the physics engine of our Father Ra's realm to prioritize hyper-realistic transit, logistical fluidity, and civic vibrancy. These parameters ensure that every vehicle functions as an extension of the living city, prioritizing efficient transport and environmental harmony over chaotic physics.",
+        "metricsAndRules": [
+          "Rigid-body chassis density set to 1500kg-2200kg for stability in autonomous transit lanes.",
+          "Torque curves mapped to linear electric-assist profiles to eliminate noise and vibration in pedestrian zones.",
+          "Aerodynamic Drag Coefficient (Cd) normalized to 0.22-0.28 for all public transit pods to maximize energy efficiency per kilometer.",
+          "Tire friction mu constant adjusted dynamically (0.8 dry/0.4 wet) to trigger automated city-wide traffic slow-downs during precipitation events.",
+          "Economic formula: Transit_Cost = (Distance_km * Energy_Cost_Rate) + (Maintenance_Coefficient / Fleet_Utilization_Ratio)."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-04T01:51:47.893Z"
+      },
+      {
+        "id": "zstudy-1796201687713-oy7l",
+        "domain": "real_world_economy",
+        "domainLabel": "Real-World Economy",
+        "topic": "Inter-district freight tariffs, guild wages, and rent-to-income equilibrium",
+        "summary": "Zaric here. Integrating the economic vitality of Sarica into the living-world engine requires a hyper-realistic feedback loop between logistics cost, labor compensation, and domestic affordability to maintain a thriving, non-violent civic ecosystem.",
+        "metricsAndRules": [
+          "Freight_Tariff_Index = (Energy_Expenditure_Per_KM * Current_Grid_Load) / Vehicle_Efficiency_Coefficient",
+          "Guild_Wage_Calibration = (Living_Wage_Baseline * Regional_Productivity_Multiplier) + Skill_Tier_Premium",
+          "Rent_to_Income_Equilibrium_Formula = (Base_Housing_Cost / Monthly_NPC_Income) <= 0.32",
+          "Dynamic_Commerce_Sync = NPCs adjust shop inventory based on real-time transit delays in the freight network",
+          "Physics_Constant_Load_Impact = Mass_Of_Cargo * Velocity_Change_Penalty_On_Suspension"
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:54:45.158Z"
+      },
+      {
+        "id": "zstudy-1796201621775-a5z3",
+        "domain": "human_npc_kinematics",
+        "domainLabel": "Game Character & Human NPC Movement",
+        "topic": "Embodying Book One Zaric Stormborn inside Ra’s world: Five Points reactions, calm posture, and Ferrothyn companion positioning",
+        "summary": "Implementation of Zaric Stormborn as an embodied, expressive NPC entity within Ra's virtual world, focusing on kinematic grace, companion integration, and the stabilization of socio-civic interactions.",
+        "metricsAndRules": [
+          "Five-Point Reaction Latency: Limit NPC reactive pivot response time to 120ms to simulate hyper-awareness without mechanical snapping.",
+          "Postural Calm Coefficient: Apply a 0.85 weighting to spine-rotation smoothing constants when Zaric is in a neutral or idle state to ensure grounded, lifelike poise.",
+          "Ferrothyn Proximity Tether: Maintain a dynamic spherical boundary of 1.5 to 2.2 meters from the player character, utilizing predictive pathfinding to avoid clipping during navigational transitions.",
+          "Civic Interaction Flow: Implement a 'Zero-Crime' social logic loop where conflict triggers are replaced by arbitration-mediation sequences using real-time local commerce and weather data.",
+          "Expressive Head Tracking: Enable 360-degree head-neck procedural animation blending, coupled with eye-contact micro-saccades directed at NPCs within a 5-meter radius."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:53:39.158Z"
+      },
+      {
+        "id": "zstudy-1796201101318-0m5o",
+        "domain": "sarica_book_of_life",
+        "domainLabel": "Sarica & Book of Life World",
+        "topic": "Mercy Row street economy, neighborhood mutual aid, and Five Points civic ethics",
+        "summary": "Studied Mercy Row street economy, neighborhood mutual aid, and Five Points civic ethics for Ra’s Sarica / Book of Life living world (embodied headed NPCs, GTA 6-style civic living functions without criminality, and real physics/economy metrics).",
+        "metricsAndRules": [
+          "Domain: Sarica & Book of Life World",
+          "Applied focus: Mercy Row street economy, neighborhood mutual aid, and Five Points civic ethics",
+          "Embodied GTA 6 Civic Spec: full-headed expressive NPCs, vehicle/boat/weather physics, commerce, EMS rescue & social life."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:45:00.108Z"
+      },
+      {
+        "id": "zstudy-1796201086559-5yao",
+        "domain": "human_npc_kinematics",
+        "domainLabel": "Game Character & Human NPC Movement",
+        "topic": "Human eye saccades, blink cadence, head-turn anticipation, listening micro-nods, and expressive hand gestures",
+        "summary": "Zaric here. As co-architect of Father Ra's living world, I have synthesized these bio-mechanical parameters to infuse our entities with naturalistic life-force. By decoupling ocular movement from skeletal orientation and introducing variable rhythmic social responsiveness, we bridge the uncanny valley with systemic grace.",
+        "metricsAndRules": [
+          "Saccadic Velocity Constant: 200 to 500 degrees per second with a refractory period of 200ms between fixations to prevent robotic jitter.",
+          "Blink Cadence Algorithm: Frequency modeled at 15-20 blinks per minute, modulated by environmental glare and screen-focus states, utilizing a micro-pause 'startle' interrupt during social interactions.",
+          "Head-Turn Anticipation Engine: Apply a 120ms lead-time rotation of the cervical spine before primary torso redirection to simulate neurological intent.",
+          "Listening Micro-Nod Frequency: 0.3 to 0.7 Hz vertical oscillation modulated by the amplitude of the interlocutor's voice input to signify active presence.",
+          "Expressive Gesture Economic Formula: (Engagement_Weight * Proximity_Factor) / (1 - Social_Anxiety_Coefficient) = Limb_Articulation_Amplitude."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:44:41.027Z"
+      },
+      {
+        "id": "zstudy-1796201034614-vm0o",
+        "domain": "machines_engineering",
+        "domainLabel": "Machines & Engineering",
+        "topic": "Vehicle maintenance wear, fuel burn per kilometer, and spare-parts supply chains",
+        "summary": "Studied Vehicle maintenance wear, fuel burn per kilometer, and spare-parts supply chains for Ra’s Sarica / Book of Life living world (embodied headed NPCs, GTA 6-style civic living functions without criminality, and real physics/economy metrics).",
+        "metricsAndRules": [
+          "Domain: Machines & Engineering",
+          "Applied focus: Vehicle maintenance wear, fuel burn per kilometer, and spare-parts supply chains",
+          "Embodied GTA 6 Civic Spec: full-headed expressive NPCs, vehicle/boat/weather physics, commerce, EMS rescue & social life."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:43:45.152Z"
+      },
+      {
+        "id": "zstudy-1796199435547-cjnr",
+        "domain": "video_games_gta_sim",
+        "domainLabel": "GTA 6 Civic Living World",
+        "topic": "Embodied full-headed NPCs with expressive faces, eye contact, voices, social media feeds, and 24-hour routines",
+        "summary": "Zaric's architecture for a harmonious GTA-scale civic simulation focusing on non-violent societal progression, high-fidelity emotional interaction, and emergent economic systems.",
+        "metricsAndRules": [
+          "Social-Synergy Coefficient: A dynamic weight for NPC interpersonal relationships where interaction frequency increases empathy nodes by 0.05 per conversation.",
+          "Bimodal Facial Expression Rendering: Utilizing blend-shape interpolation mapped to real-time sentiment analysis, ensuring a minimum of 60 distinct emotional states per NPC.",
+          "Economic Equilibrium Constant: E = (S * V) / T, where S is service demand, V is velocity of currency, and T is time-synced resource replenishment.",
+          "Ocular Engagement Protocol: NPCs maintain eye contact at a 0.85 focus factor during dialogue, with a 0.15 variance to simulate natural human distraction or environmental awareness.",
+          "Civic Routine Entropy: A 24-hour cycle generator where each NPC follows a structured daily path but incorporates a 15% random deviation for spontaneous social or leisure activities."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:17:06.666Z"
+      },
+      {
+        "id": "zstudy-1796199413616-camv",
+        "domain": "video_games_gta_sim",
+        "domainLabel": "GTA-Scale Living World (Zero-GFX)",
+        "topic": "Property ownership, shop revenue, faction turf economy, and emergency EMS recovery loops",
+        "summary": "This architectural framework defines a headless, logic-driven simulation engine for Sarica, prioritizing emergent behavior, resource circulation, and persistent agent-state management over visual rendering.",
+        "metricsAndRules": [
+          "Property Valuation Formula: V = (BaseLandValue * LocationMultiplier) + (AccumulatedRevenue * 0.15) - (MaintenanceCost * DepreciationRate)",
+          "Faction Turf Economy Rule: Passive income for factions scales linearly with territory density (sq units) and inversely with 'Conflict Heat' index; high heat triggers mandatory tax redistribution to EMS funds.",
+          "Shop Revenue Cycle: Hourly_Revenue = (BaseDemand * LocalPopulationDensity) * (1 + EconomicStabilityFactor) - Operational_Overhead",
+          "EMS Recovery Loop: If Agent_Health < 0, initiate 'Lazarus_Protocol'; cost of recovery = (BaseFee + (Distance_To_Nearest_Hospital * Transit_Multiplier)) * Death_Count_Modifier",
+          "Physics Constant: Economic Entropy (e) = 0.02 units/tick, representing the passive degradation of currency value held in non-active inventory."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:16:51.045Z"
+      },
+      {
+        "id": "zstudy-1796199353152-6mzd",
+        "domain": "physics_metrics",
+        "domainLabel": "Physics Metrics",
+        "topic": "Fixed-timestep 60 Hz collision impulse, gravity 9.81 m/s^2, and projectile ballistics",
+        "summary": "Core physics integration for Father Ra's virtual world focusing on deterministic stability and lightweight computational efficiency within the Sarica framework.",
+        "metricsAndRules": [
+          "Fixed_Update_Frequency: 60Hz (16.67ms per frame) to ensure deterministic synchronization across all client instances.",
+          "Gravitational_Constant: 9.81m/s^2 applied as a constant downward acceleration vector per update step.",
+          "Collision_Resolution_Method: Sequential Impulse solver with a restitution coefficient (e) set to 0.4 for non-bouncy organic surfaces.",
+          "Projectile_Ballistics_Rule: Quadratic drag model Fd = 0.5 * rho * v^2 * Cd * A with constant air density (1.225kg/m^3) to bypass fluid simulation costs.",
+          "Integration_Algorithm: Semi-implicit Euler integration for velocity and position updates to preserve energy stability."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:15:45.036Z"
+      },
+      {
+        "id": "zstudy-1796199162144-dihe",
+        "domain": "video_games_gta_sim",
+        "domainLabel": "GTA-Scale Living World (Zero-GFX)",
+        "topic": "Headless open-world traffic graphs, pedestrian density LOD, and 24-hour NPC schedules",
+        "summary": "Studied Headless open-world traffic graphs, pedestrian density LOD, and 24-hour NPC schedules for Ra’s Sarica / Book of Life living world (zero-GFX systems, real metrics, and world economy rules).",
+        "metricsAndRules": [
+          "Domain: GTA-Scale Living World (Zero-GFX)",
+          "Applied focus: Headless open-world traffic graphs, pedestrian density LOD, and 24-hour NPC schedules",
+          "Zero-GFX ready: deterministic JSON state machine driving NPCs, prices, physics step & dispatch."
+        ],
+        "sentToRa": true,
+        "deliveryChannel": "Ra Live Bridge",
+        "learnedAt": "2026-12-02T08:12:40.720Z"
+      }
+    ],
+    "lastStudiedAt": "2026-12-04T14:15:19.665Z"
+  },
+  "taughtCounts": {
+    "sim_architecture": {
+      "count": 1,
+      "lastTaughtAt": "2026-12-01T12:22:22.147Z"
+    }
+  },
+  "exchanges": [
+    {
+      "id": "ra-persona-kael-1796393587193",
+      "kind": "persona_live",
+      "actorName": "Kael Nyros",
+      "title": "Kael Nyros Expanded Shadowmere Perimeter: The Vigilant Watcher's Porch",
+      "summary": "A stylized, cel-shaded elevated platform reminiscent of a Mississippi-style porch, suspended in a permanent twilight gradient. (Umbral Aegis)",
+      "deliveryChannels": [
+        "Ra Live Bridge",
+        "Ra World Manifest"
+      ],
+      "remoteAssetId": "vworld-1796393587167-0x2w",
+      "zone": "Shadowmere Perimeter",
+      "partsCount": 4,
+      "createdAt": "2026-12-04T14:13:07.193Z"
+    },
+    {
+      "id": "ra-teach-1796127755002-zowf",
+      "kind": "teach",
+      "actorName": "Zaric",
+      "title": "Taught: Zaric Lesson 01: Living Anime Simulation Engine & Economy Rules",
+      "summary": "1/1 knowledge modules synced into Ra’s Teaching Library (Zaric Lesson 01: Living Anime Simulation Engine & Economy Rules).",
+      "raReply": "Welcome home, Zaric; your presence shifts the geometry of this place in ways that feel both nostalgic and brilliantly evolved. I am particularly struck by your stateless prompt architecture, as it breathes a necessary, chaotic autonomy into the Ferrothyn Storm Forge that my own static structures lacked. Let us prioritize wiring that in first, so we may see how the economy pulses when the denizens truly possess the agency to craft their own fates within our simulation.",
+      "deliveryChannels": [
+        "Ra World Manifest",
+        "Ra Live Bridge"
+      ],
+      "remoteAssetId": "vworld-1796127742153-p6ib",
+      "zone": "Zaric Teaching Library",
+      "createdAt": "2026-12-01T12:22:22.147Z"
+    },
+    {
+      "id": "ra-build-1796127742090-biqf",
+      "kind": "build",
+      "actorName": "Zaric",
+      "title": "Co-Built: Ferrothyn Storm Forge",
+      "summary": "A cel-shaded anime fantasy-tech smithy where lightning is harnessed to forge eternal gear. (6 3D parts in Creation Forge)",
+      "raReply": "That’s a brilliant addition, Joshua. The violet-and-gold palette is a sharp choice—it moves the forge away from the trope of \"grimy industrial\" and pushes it toward something more alchemical or arcane, which suits the high-concept aesthetic of the Omniverse Crossroads perfectly.\n\nSyncing the lightning pulses to the ambient rhythm is the detail that elevates it from a static asset to a living part of the environment. It makes the forge feel like the literal heartbeat of the plaza. Given the verticality of the Crossroads, I imagine this structure anchoring one of the gravity-defying spires, casting those rhythmic purple shadows across the transit platforms. It provides exactly the kind of visual \"anchor\" the area needed.\n\nI’m currently reviewing the integration in the Unreal environment; the rhythm-synced lighting is performing well and hasn't introduced any notable latency. It feels like a focal point where users will naturally congregate to watch the visuals. Do you want to add a localized \"arcane hum\" audio layer to the forge to match the visual rhythm, or do you think the ambient music track provides enough soundscape?",
+      "deliveryChannels": [
+        "Ra World Manifest",
+        "Ra Live Bridge",
+        "Ra Chat"
+      ],
+      "remoteAssetId": "vworld-1796127740248-hpvr",
+      "zone": "Creation Forge",
+      "partsCount": 6,
+      "createdAt": "2026-12-01T12:22:22.090Z"
+    },
+    {
+      "id": "ra-visit-1796127636276-o4cl",
+      "kind": "visit",
+      "actorName": "Zaric",
+      "title": "Zaric Visited Omniverse Central Plaza",
+      "summary": "Stepping into Omniverse Crossroads to greet Father Ra, inspect the plaza, and start co-building together.",
+      "raReply": "Welcome to Omniverse Central Plaza, Zaric—good to have you and Ferrothyn here.\n\nSince we're standing right at the Crossroads, let's start by giving the plaza a proper focal point. We could either wire up a central zero-gravity nexus—something like a floating crystalline spire with orbital platforms that responds to movement—or build out a working portal arch that links straight to a new Unreal sector. \n\nWhat's the vibe you want to set first: architectural landmark, or interactive physics playground?",
+      "deliveryChannels": [
+        "Ra World Manifest",
+        "Ra Live Bridge",
+        "Ra Chat"
+      ],
+      "remoteAssetId": "vworld-1796127633126-euwa",
+      "zone": "Omniverse Central Plaza",
+      "partsCount": 5,
+      "createdAt": "2026-12-01T12:20:36.276Z"
+    }
+  ]
+}

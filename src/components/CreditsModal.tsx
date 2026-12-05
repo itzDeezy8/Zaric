@@ -107,8 +107,8 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
     zelleContact: '',
     instructions: '',
   });
-  const [starterMemberInput, setStarterMemberInput] = useState('25');
-  const [starterGuestInput, setStarterGuestInput] = useState('10');
+  const [starterMemberInput, setStarterMemberInput] = useState('250');
+  const [starterGuestInput, setStarterGuestInput] = useState('100');
   const [costInputs, setCostInputs] = useState<Record<CreditActionKey, number>>({
     chat: 1,
     council: 3,
@@ -348,7 +348,7 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
   const pendingRequests = (overview?.topUpRequests || []).filter(r => r.status === 'pending');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-[#05050a]/90 flex items-center justify-center p-3 sm:p-4">
       <div className="bg-[#101018] border border-[#28283a] rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Top Modal Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-[#222232] bg-[#0b0b12] flex items-center justify-between gap-3">
@@ -888,7 +888,7 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
                     }}
                     className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs cursor-pointer"
                   >
-                    Sign In for 25 Starter Credits
+                    Sign In for 250 Starter Credits
                   </button>
                 )}
               </div>

@@ -36,6 +36,7 @@ import {
   ArchitectProjectInfo,
   ArchitectProposalBatch,
   ArchitectTypeCheckResult,
+  ArchitectTestVerificationResult,
   CloudProviderTarget,
   CloudStackRecord,
   HostedDomainRecord,
@@ -51,7 +52,48 @@ import {
   SovereignLockStatus,
   BrainState,
   BrainConfig,
+  BrainRegionId,
+  BrainRegionTelemetry,
+  BrainCognitiveTrace,
+  BrainStudyDomainId,
+  BrainStudyModule,
+  SelfImprovementCycle,
+  SubPersonaGroup,
+  SubPersonaProfile,
+  FatherLinkState,
+  FatherDialogueMessage,
+  BookSeriesState,
+  BookSeriesChapter,
+  BookUniverseEntry,
+  BookUniverseCategory,
+  BookIllustrationSlot,
+  BookPublicationMetadata,
+  CharacterVisualAnchor,
+  CharacterPoseId,
   CloudVaultSnapshot,
+  RaWorldBridgeState,
+  RaWorldBridgeExchange,
+  RaWorldEconomicMetrics,
+  ZaricWorldStudyDomainId,
+  ZaricWorldStudyPacket,
+  UpdateBridgeConnectionTestResult,
+  UpdateBridgeHealthStatus,
+  UpdateBridgeKitResponse,
+  UpdateBridgeMode,
+  UpdateBridgeStatus,
+  InterfaceAutomationRun,
+  PeerNodeStatus,
+  PersistentProjectMemory,
+  SovereignVirtualWorldState,
+  WorldSnapshotMeta,
+  PrivacyGuardianReport,
+  WireGuardGeneratedConfig,
+  SandboxRunResult,
+  PersonaAutonomousMindState,
+  PersonaAutonomyFleetSummary,
+  RaPyramidAscentResult,
+  RaPyramidMemoryEntry,
+  RaPyramidState,
 } from './types.js';
 
 const LEGACY_TOKEN_KEY = 'ra_access_token';
@@ -174,6 +216,66 @@ async function waitForNetworkReconnect(maxWaitMs: number = 6000): Promise<void> 
     const timer = setTimeout(finish, maxWaitMs);
     window.addEventListener('online', finish, { once: true });
   });
+}
+
+async function downloadBookBinary(
+  endpoint: string,
+  payload: Record<string, any>,
+  fallbackFilename: string
+): Promise<{ filename: string; chaptersCount: number; imagesCount: number; pagesCount: number }> {
+  const token = authStorage.getToken();
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'Zaric-App',
+  });
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (firebaseTokenGetter) {
+    try {
+      const fbToken = await firebaseTokenGetter();
+      if (fbToken) headers.set('X-Firebase-Token', fbToken);
+    } catch {
+      // ignore token refresh error
+    }
+  }
+  const guestToken = authStorage.getGuestCreditToken();
+  if (guestToken) headers.set('X-Ra-Credit-Token', guestToken);
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    credentials: 'include',
+    headers,
+    body: JSON.stringify(payload || {}),
+  });
+
+  if (!res.ok) {
+    let errMsg = `Publish failed (HTTP ${res.status})`;
+    try {
+      const parsed = await res.json();
+      if (parsed?.error) errMsg = parsed.error;
+    } catch {
+      // ignore json parse error
+    }
+    throw new ApiResponseError(errMsg, res.status, false);
+  }
+
+  const disp = res.headers.get('content-disposition') || '';
+  const match = disp.match(/filename="([^"]+)"/i);
+  const filename = match?.[1] || fallbackFilename;
+  const chaptersCount = Number(res.headers.get('X-Book-Chapters') || 0);
+  const imagesCount = Number(res.headers.get('X-Book-Images') || 0);
+  const pagesCount = Number(res.headers.get('X-Book-Pages') || 0);
+
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+
+  return { filename, chaptersCount, imagesCount, pagesCount };
 }
 
 async function apiFetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -438,11 +540,14 @@ export const api = {
   sendMessage: (params: {
     message: string;
     conversationId?: string;
+    personaId?: string;
     provider?: ProviderType;
     modelId?: string;
     taskMode?: TaskMode;
     grounding?: { search?: boolean; maps?: boolean };
     imageAttachment?: { dataUrl: string; mimeType: string; name?: string };
+    documentAttachment?: { dataUrl: string; mimeType: string; name: string };
+    customSystemInstruction?: string;
   }) => apiFetch<{
     response: string;
     conversationId: string;
@@ -457,6 +562,38 @@ export const api = {
     searchQueries?: string[];
     tokensUsed?: any;
   }>('/api/chat', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  }),
+
+  analyzeDocument: (params: {
+    fileName: string;
+    mimeType?: string;
+    dataUrl: string;
+    mode: 'summary' | 'structured' | 'qa';
+    question?: string;
+    history?: Array<{ role: 'user' | 'model'; text: string }>;
+    systemRole?: string;
+  }) => apiFetch<{
+    success: boolean;
+    fileName: string;
+    mimeType: string;
+    byteSize: number;
+    transport: 'inlineData' | 'filesApi';
+    modelId: string;
+    mode: 'summary' | 'structured' | 'qa';
+    analysis: string;
+    structuredData?: {
+      documentType: string;
+      title: string;
+      executiveSummary: string;
+      keyPoints: string[];
+      entities: string[];
+      metricsAndTables: Array<{ label: string; value: string; context: string }>;
+      actionItems: string[];
+    };
+    latencyMs: number;
+  }>('/api/docs/analyze', {
     method: 'POST',
     body: JSON.stringify(params),
   }),
@@ -814,6 +951,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(params),
     }),
+  createPhoneProfileCodeTicket: (params: {
+    deviceLabel?: string;
+    serverUrl?: string;
+    includeData?: boolean;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      ticket: string;
+      downloadPath: string;
+    }>('/api/ios/phone-profile-code-ticket', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
   revokeIosPairedProfile: (id: string) =>
     apiFetch<{
       success: boolean;
@@ -917,6 +1067,7 @@ export const api = {
     mimeType?: string;
     text?: string;
     conversationId?: string;
+    personaId?: string;
     provider?: ProviderType;
     modelId?: string;
     voiceName?: string;
@@ -964,6 +1115,16 @@ export const api = {
         lastSummary: string;
         lastSelfUpdatePrompt?: string;
         codeRebuildRequired?: boolean;
+        externalPwaUrl?: string;
+        phoneIsBrain?: boolean;
+        lastTestVerification?: {
+          passed: boolean;
+          attempts: number;
+          maxAttempts: number;
+          passedTests?: number;
+          totalTests?: number;
+          message: string;
+        };
       };
       bootId: string;
       clientBuild?: {
@@ -986,6 +1147,16 @@ export const api = {
         lastSummary: string;
         lastSelfUpdatePrompt?: string;
         codeRebuildRequired?: boolean;
+        externalPwaUrl?: string;
+        phoneIsBrain?: boolean;
+        lastTestVerification?: {
+          passed: boolean;
+          attempts: number;
+          maxAttempts: number;
+          passedTests?: number;
+          totalTests?: number;
+          message: string;
+        };
       };
       bootId: string;
       clientBuild?: {
@@ -1003,6 +1174,22 @@ export const api = {
       };
       worldTitle?: string;
     }>(`/api/phone-sync/pull?t=${Date.now()}`, { cache: 'no-store' }),
+  saveExternalPwaConfig: (params: { externalPwaUrl?: string; phoneIsBrain?: boolean }) =>
+    apiFetch<{
+      success: boolean;
+      sync: {
+        revision: number;
+        updatedAt: string;
+        sourceLabel: string;
+        themeColor?: string;
+        lastSummary: string;
+        externalPwaUrl?: string;
+        phoneIsBrain?: boolean;
+      };
+    }>('/api/phone-sync/external-host', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
   createPhonePairToken: (params?: { deviceLabel?: string; serverUrl?: string }) =>
     apiFetch<{
       success: boolean;
@@ -1032,6 +1219,8 @@ export const api = {
   pushPhoneSync: (params: {
     sourceLabel?: string;
     themeColor?: string;
+    externalPwaUrl?: string;
+    phoneIsBrain?: boolean;
     voiceProfile?: {
       voiceName?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
       voiceStyle?: string;
@@ -1042,6 +1231,8 @@ export const api = {
     memories?: string[];
     worldTitle?: string;
     selfUpdatePrompt?: string;
+    testUntilWorking?: boolean;
+    maxAttempts?: number;
   }) =>
     apiFetch<{
       success: boolean;
@@ -1053,9 +1244,27 @@ export const api = {
         lastSummary: string;
         lastSelfUpdatePrompt?: string;
         codeRebuildRequired?: boolean;
+        externalPwaUrl?: string;
+        phoneIsBrain?: boolean;
+        lastTestVerification?: {
+          passed: boolean;
+          attempts: number;
+          maxAttempts: number;
+          passedTests?: number;
+          totalTests?: number;
+          message: string;
+        };
       };
       summary: string;
       codeDeployResult?: any;
+      testVerification?: {
+        passed: boolean;
+        attempts: number;
+        maxAttempts: number;
+        passedTests?: number;
+        totalTests?: number;
+        message: string;
+      };
     }>('/api/phone-sync/push', {
       method: 'POST',
       body: JSON.stringify(params),
@@ -1157,6 +1366,7 @@ export const api = {
     appTarget?: AppPlatformTarget;
     pinnedFiles?: string[];
     applyImmediate?: boolean;
+    testUntilWorking?: boolean;
   }) =>
     apiFetch<{
       success: boolean;
@@ -1168,8 +1378,31 @@ export const api = {
         autoReverted: boolean;
         batch: ArchitectProposalBatch;
         typeCheckResult?: ArchitectTypeCheckResult;
+        testVerification?: ArchitectTestVerificationResult;
       };
+      testVerification?: ArchitectTestVerificationResult;
     }>('/api/architect/converse', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  testAndApplyArchitectUpdate: (params: {
+    batchId?: string;
+    prompt?: string;
+    scope?: ArchitectScope;
+    projectId?: string;
+    appTarget?: AppPlatformTarget;
+    pinnedFiles?: string[];
+    maxAttempts?: number;
+    includeBuildCheck?: boolean;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      autoReverted: boolean;
+      batch: ArchitectProposalBatch | null;
+      userMessage?: ArchitectMessage;
+      raMessage?: ArchitectMessage;
+      testVerification: ArchitectTestVerificationResult;
+    }>('/api/architect/test-and-apply', {
       method: 'POST',
       body: JSON.stringify(params),
     }),
@@ -1177,6 +1410,14 @@ export const api = {
     const token = authStorage.getToken();
     const headers = new Headers();
     if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (firebaseTokenGetter) {
+      try {
+        const fbToken = await firebaseTokenGetter();
+        if (fbToken) headers.set('X-Firebase-Token', fbToken);
+      } catch {
+        // ignore
+      }
+    }
     headers.set('X-Requested-With', 'Zaric-App');
     const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
     const res = await fetch(`/api/architect/sandbox-zip${qs}`, {
@@ -1279,14 +1520,16 @@ export const api = {
       `/api/architect/clouds/${encodeURIComponent(id)}/kv`,
       { method: 'PUT', body: JSON.stringify({ key, value }) }
     ),
-  applyArchitectBatch: (batchId: string) =>
+  applyArchitectBatch: (batchId: string, opts?: { testUntilWorking?: boolean }) =>
     apiFetch<{
       success: boolean;
       autoReverted: boolean;
       batch: ArchitectProposalBatch;
       typeCheckResult?: ArchitectTypeCheckResult;
+      testVerification?: ArchitectTestVerificationResult;
     }>(`/api/architect/batches/${encodeURIComponent(batchId)}/apply`, {
       method: 'POST',
+      body: JSON.stringify(opts || {}),
     }),
   autoFixArchitectBatch: (batchId: string) =>
     apiFetch<{
@@ -1303,6 +1546,17 @@ export const api = {
       batch: ArchitectProposalBatch;
     }>(`/api/architect/batches/${encodeURIComponent(batchId)}/rollback`, {
       method: 'POST',
+    }),
+  revertArchitectToLastStable: (params?: { scope?: ArchitectScope; projectId?: string }) =>
+    apiFetch<{
+      success: boolean;
+      batch: ArchitectProposalBatch;
+      restoredFiles: string[];
+      typeCheckResult: ArchitectTypeCheckResult;
+      message: string;
+    }>('/api/architect/revert-last-stable', {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
     }),
   rejectArchitectBatch: (batchId: string) =>
     apiFetch<{
@@ -1594,6 +1848,487 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({}),
     }),
+  probeBrainRegion: (params: {
+    regionId: BrainRegionId;
+    query?: string;
+    personaName?: string;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      brain: BrainState;
+      region: BrainRegionTelemetry;
+      trace: BrainCognitiveTrace;
+      answer: string;
+    }>('/api/brain/probe', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  studyBrainDomain: (params: { domainId: BrainStudyDomainId; topic: string }) =>
+    apiFetch<{
+      success: boolean;
+      brain: BrainState;
+      module: BrainStudyModule;
+      learnedInsights: string[];
+      sources: string[];
+      newBehaviorRule: string;
+      cycle: SelfImprovementCycle;
+    }>('/api/brain/study', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  runBrainSelfImprove: (customObjective?: string) =>
+    apiFetch<{
+      success: boolean;
+      brain: BrainState;
+      cycle: SelfImprovementCycle;
+    }>('/api/brain/self-improve', {
+      method: 'POST',
+      body: JSON.stringify({ customObjective }),
+    }),
+
+  // Sub-Personas & Game-World PC Studio
+  getPersonas: () =>
+    apiFetch<{
+      success: boolean;
+      activePersonaId: string;
+      personas: SubPersonaProfile[];
+    }>(`/api/personas?t=${Date.now()}`, { cache: 'no-store' }),
+  activatePersona: (personaId: string) =>
+    apiFetch<{
+      success: boolean;
+      activePersonaId: string;
+      activePersona: SubPersonaProfile;
+      personas: SubPersonaProfile[];
+    }>('/api/personas/activate', {
+      method: 'POST',
+      body: JSON.stringify({ personaId }),
+    }),
+  savePersona: (persona: Partial<SubPersonaProfile> & { name: string }) =>
+    apiFetch<{
+      success: boolean;
+      persona: SubPersonaProfile;
+      activePersonaId: string;
+      personas: SubPersonaProfile[];
+    }>('/api/personas', {
+      method: 'POST',
+      body: JSON.stringify(persona),
+    }),
+  updatePersona: (id: string, persona: Partial<SubPersonaProfile>) =>
+    apiFetch<{
+      success: boolean;
+      persona: SubPersonaProfile;
+      activePersonaId: string;
+      personas: SubPersonaProfile[];
+    }>(`/api/personas/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(persona),
+    }),
+  deletePersona: (id: string) =>
+    apiFetch<{
+      success: boolean;
+      action: string;
+      activePersonaId: string;
+      personas: SubPersonaProfile[];
+    }>(`/api/personas/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  exportGamePcRig: (id: string) =>
+    apiFetch<{ success: boolean; rig: any }>(
+      `/api/personas/${encodeURIComponent(id)}/export`
+    ),
+
+  // Father App Family Link (Ra <-> Zaric)
+  getFatherState: () =>
+    apiFetch<{ success: boolean; father: FatherLinkState }>(`/api/father/state?t=${Date.now()}`, {
+      cache: 'no-store',
+    }),
+  updateFatherConfig: (patch: {
+    fatherName?: string;
+    fatherAppUrl?: string;
+    fatherApiKey?: string;
+    relationshipLabel?: string;
+    notes?: string;
+    connectionMode?: 'live_remote' | 'built_in_origin';
+  }) =>
+    apiFetch<{ success: boolean; father: FatherLinkState }>('/api/father/config', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+  pingFatherApp: () =>
+    apiFetch<{ success: boolean; reachable: boolean; statusText?: string; father: FatherLinkState }>(
+      '/api/father/ping',
+      { method: 'POST', body: JSON.stringify({}) }
+    ),
+  talkWithFather: (params: {
+    prompt?: string;
+    includeZaricReply?: boolean;
+    catchUpMode?: boolean;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      father: FatherLinkState;
+      fatherMessage: FatherDialogueMessage;
+      zaricMessage?: FatherDialogueMessage | null;
+    }>('/api/father/talk', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  clearFatherMessages: () =>
+    apiFetch<{ success: boolean; father: FatherLinkState }>('/api/father/clear', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  saveFatherWisdom: (content: string, speakerName?: string) =>
+    apiFetch<{ success: boolean; memory: MemoryItem }>('/api/father/save-wisdom', {
+      method: 'POST',
+      body: JSON.stringify({ content, speakerName }),
+    }),
+
+  // Real-Time Update Bridge (Zaric <-> Ra)
+  getUpdateBridgeStatus: () =>
+    apiFetch<{ success: boolean; bridge: UpdateBridgeStatus }>(
+      `/api/bridge/status?t=${Date.now()}`,
+      { cache: 'no-store' }
+    ),
+  getBridgeHealth: (force = false) =>
+    apiFetch<{ success: boolean; health: UpdateBridgeHealthStatus }>(
+      `/api/bridge/health?${force ? 'fresh=1&' : ''}t=${Date.now()}`,
+      { cache: 'no-store' }
+    ),
+  getUpdateBridgeKit: () =>
+    apiFetch<{ success: boolean; kit: UpdateBridgeKitResponse }>(
+      `/api/bridge/kit?t=${Date.now()}`,
+      { cache: 'no-store' }
+    ),
+  updateBridgeConfig: (patch: {
+    raWebhookUrl?: string;
+    sandboxMode?: UpdateBridgeMode;
+    sharedSecret?: string;
+    clearSharedSecret?: boolean;
+    outboundRaToken?: string;
+    clearOutboundRaToken?: boolean;
+  }) =>
+    apiFetch<{ success: boolean; bridge: UpdateBridgeStatus }>('/api/bridge/config', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+  pushUpdateToRa: (params: {
+    type?: 'file' | 'diff' | 'verify_only';
+    target?: string;
+    content?: string;
+    dryRun?: boolean;
+    summary?: string;
+    overrideWebhookUrl?: string;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      ok: boolean;
+      httpStatus: number;
+      targetUrl: string;
+      responseSummary: string;
+      state: UpdateBridgeStatus;
+    }>('/api/bridge/push-to-ra', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  testUpdateBridgeSelf: (params?: { target?: string; dryRun?: boolean }) =>
+    apiFetch<{
+      success: boolean;
+      ok: boolean;
+      signedWithHmac: boolean;
+      result: {
+        status: 'ok' | 'error';
+        actionStatus: string;
+        target: string;
+        bytesWritten: number;
+        rolledBack: boolean;
+        logExcerpt: string;
+        error?: string;
+      };
+      state: UpdateBridgeStatus;
+    }>('/api/bridge/test-self', {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
+    }),
+  testBridgeConnection: (params?: { targetMode?: 'remote' | 'local'; overrideWebhookUrl?: string }) =>
+    apiFetch<{ success: boolean } & UpdateBridgeConnectionTestResult>('/api/bridge/test-connection', {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
+    }),
+
+  // Book Series, Character Visualizer & Universe Studio
+  getBookSeries: () =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState }>(
+      `/api/book-series/state?t=${Date.now()}`,
+      { cache: 'no-store' }
+    ),
+  updateBookSeriesMeta: (patch: {
+    seriesTitle?: string;
+    currentBookTitle?: string;
+    seriesPremise?: string;
+    artStyleGuide?: string;
+    artEveryNPages?: number;
+    publishMeta?: Partial<BookPublicationMetadata>;
+  }) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState }>('/api/book-series/meta', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  saveBookChapter: (chapter: {
+    id?: string;
+    bookNumber?: number;
+    chapterNumber?: number;
+    title: string;
+    partLabel?: string;
+    povCharacter?: string;
+    content: string;
+    learnVoice?: boolean;
+  }) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState; chapter: BookSeriesChapter }>(
+      '/api/book-series/chapters',
+      {
+        method: 'POST',
+        body: JSON.stringify(chapter),
+      }
+    ),
+  batchImportBookChapters: (
+    chapters: Array<{
+      bookNumber?: number;
+      chapterNumber?: number;
+      title: string;
+      partLabel?: string;
+      povCharacter?: string;
+      content: string;
+    }>,
+    learnVoice: boolean = true
+  ) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      importedCount: number;
+      importedChapters?: BookSeriesChapter[];
+    }>(
+      '/api/book-series/chapters/batch-import',
+      {
+        method: 'POST',
+        body: JSON.stringify({ chapters, learnVoice }),
+      }
+    ),
+  draftBookChapter: (params: {
+    bookNumber?: number;
+    chapterNumber?: number;
+    title: string;
+    partLabel?: string;
+    povCharacter?: string;
+    direction: string;
+    targetWords?: number;
+    autoPlanArt?: boolean;
+  }) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState; chapter: BookSeriesChapter }>(
+      '/api/book-series/chapters/draft',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  deleteBookChapter: (id: string) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState }>(
+      `/api/book-series/chapters/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+  planBookIllustrations: (chapterId: string, params?: { everyNPages?: number; aspectRatio?: '16:9' | '4:3' | '3:4' }) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      chapter: BookSeriesChapter;
+      plannedCount: number;
+    }>(`/api/book-series/chapters/${encodeURIComponent(chapterId)}/plan-art`, {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
+    }),
+  illustrateBookChapters: (params?: {
+    chapterIds?: string[];
+    bookNumber?: number;
+    everyNPages?: number;
+    aspectRatio?: '16:9' | '4:3' | '3:4';
+    maxImages?: number;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      plannedChaptersCount: number;
+      generatedCount: number;
+      remainingMissingCount: number;
+      quotaExhausted: boolean;
+      errors: Array<{ chapterId: string; slotId?: string; error: string }>;
+    }>('/api/book-series/illustrate-chapters', {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
+    }),
+  publishBookEpub: (options?: Partial<BookPublicationMetadata> & { bookNumber?: number; title?: string }) =>
+    downloadBookBinary('/api/book-series/publish/epub', options || {}, 'book.epub'),
+  publishBookPdf: (options?: Partial<BookPublicationMetadata> & { bookNumber?: number; title?: string }) =>
+    downloadBookBinary('/api/book-series/publish/pdf', options || {}, 'book.pdf'),
+  saveBookIllustrationSlot: (
+    chapterId: string,
+    slot: Partial<BookIllustrationSlot> & { title?: string; visualPrompt?: string }
+  ) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      chapter: BookSeriesChapter;
+      slot: BookIllustrationSlot;
+    }>(`/api/book-series/chapters/${encodeURIComponent(chapterId)}/slot`, {
+      method: 'POST',
+      body: JSON.stringify(slot),
+    }),
+  deleteBookIllustrationSlot: (chapterId: string, slotId: string) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState }>(
+      `/api/book-series/chapters/${encodeURIComponent(chapterId)}/slots/${encodeURIComponent(slotId)}`,
+      { method: 'DELETE' }
+    ),
+  generateBookIllustration: (
+    chapterId: string,
+    params: {
+      slotId: string;
+      customPrompt?: string;
+      aspectRatio?: '16:9' | '4:3' | '3:4';
+      characterIds?: string[];
+      outfitOverride?: string;
+      sceneryOverride?: string;
+    }
+  ) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      chapter: BookSeriesChapter;
+      slot: BookIllustrationSlot;
+    }>(`/api/book-series/chapters/${encodeURIComponent(chapterId)}/generate-art`, {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  uploadBookIllustration: (
+    chapterId: string,
+    params: { slotId: string; dataUrl: string; caption?: string; characterIds?: string[] }
+  ) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      chapter: BookSeriesChapter;
+      slot: BookIllustrationSlot;
+    }>(`/api/book-series/chapters/${encodeURIComponent(chapterId)}/upload-art`, {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  updateCharacterAnchorSpec: (
+    id: string,
+    patch: {
+      characterName?: string;
+      faceAndBodyLock?: string;
+      defaultWardrobe?: string;
+      preferredPose?: CharacterPoseId;
+      moodKeywords?: string[];
+      paletteTheme?: string;
+      paletteColors?: string[];
+      lockedFromNote?: string;
+    }
+  ) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState; anchor: CharacterVisualAnchor }>(
+      `/api/book-series/anchors/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }
+    ),
+  generateCharacterAnchorPortrait: (params: {
+    anchorId?: string;
+    characterName?: string;
+    outfitOverride?: string;
+    sceneryOverride?: string;
+    customPrompt?: string;
+    pose?: CharacterPoseId;
+    moodKeywords?: string[];
+    paletteTheme?: string;
+    paletteColors?: string[];
+    aspectRatio?: '16:9' | '4:3' | '3:4';
+    lockAsFirst?: boolean;
+  }) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      anchor: CharacterVisualAnchor;
+      generatedImageUrl: string;
+      lockedAsCanonical: boolean;
+    }>('/api/book-series/anchors/generate', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  generateMissingCharacterPortraits: (limit: number = 4) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      generatedIds: string[];
+      errors: string[];
+    }>('/api/book-series/anchors/generate-missing', {
+      method: 'POST',
+      body: JSON.stringify({ limit }),
+    }),
+  uploadCharacterAnchorPortrait: (params: {
+    anchorId?: string;
+    characterName?: string;
+    dataUrl: string;
+    faceAndBodyLock?: string;
+    defaultWardrobe?: string;
+  }) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState; anchor: CharacterVisualAnchor }>(
+      '/api/book-series/anchors/upload',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  lockAnchorFromSlot: (params: {
+    anchorId: string;
+    characterName?: string;
+    imageUrl: string;
+    note?: string;
+  }) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState; anchor: CharacterVisualAnchor }>(
+      '/api/book-series/anchors/lock-from-slot',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  extractBookUniverse: (params?: { chapterId?: string }) =>
+    apiFetch<{
+      success: boolean;
+      bookSeries: BookSeriesState;
+      addedCount: number;
+      extractedNames: string[];
+    }>('/api/book-series/extract-universe', {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
+    }),
+  saveBookUniverseEntry: (entry: {
+    id?: string;
+    category: BookUniverseCategory;
+    name: string;
+    summary: string;
+    details: string;
+    tags?: string[];
+    sourceChapterNumber?: number;
+    linkedPersonaId?: string;
+  }) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState }>('/api/book-series/universe', {
+      method: 'POST',
+      body: JSON.stringify(entry),
+    }),
+  deleteBookUniverseEntry: (id: string) =>
+    apiFetch<{ success: boolean; bookSeries: BookSeriesState }>(
+      `/api/book-series/universe/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
 
   // Automatic Cross-Device Cloud Vault Sync (Phone <-> Chromebook)
   getCloudSyncSnapshot: (device?: string) =>
@@ -1642,4 +2377,286 @@ export const api = {
       // ignore unload transport error
     }
   },
+
+  // Ra Virtual World Connection (Visit, Co-Build & Teach)
+  getRaWorldStatus: (refresh = false) =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState }>(
+      `/api/ra-world/status${refresh ? '?refresh=1' : ''}`
+    ),
+  syncRaWorld: () =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState }>('/api/ra-world/sync', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  updateRaWorldConfig: (params: {
+    apiUrl?: string;
+    browserUrl?: string;
+    raAccessToken?: string;
+    clearRaToken?: boolean;
+  }) =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState }>('/api/ra-world/config', {
+      method: 'PUT',
+      body: JSON.stringify(params),
+    }),
+  visitRaWorld: (params: { personaId?: string; zone?: string; intention?: string }) =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState; exchange: RaWorldBridgeExchange }>(
+      '/api/ra-world/visit',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  buildInRaWorld: (params: {
+    kind:
+      | 'building'
+      | 'realm'
+      | 'npc'
+      | 'mech'
+      | 'car'
+      | 'plane'
+      | 'boat'
+      | 'power_system'
+      | 'quest'
+      | 'lore';
+    prompt: string;
+    zone?: string;
+    name?: string;
+  }) =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState; exchange: RaWorldBridgeExchange }>(
+      '/api/ra-world/build',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  teachRaWorld: (params: {
+    moduleIds?: string[];
+    customLesson?: string;
+    customTitle?: string;
+  }) =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState; exchange: RaWorldBridgeExchange }>(
+      '/api/ra-world/teach',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  getRaWorldMetrics: (refresh = false) =>
+    apiFetch<{ success: boolean; metrics: RaWorldEconomicMetrics; state: RaWorldBridgeState }>(
+      `/api/ra-world/metrics${refresh ? '?refresh=1' : ''}`
+    ),
+  triggerZaricStudyTick: (domain?: ZaricWorldStudyDomainId) =>
+    apiFetch<{ success: boolean; packet: ZaricWorldStudyPacket; state: RaWorldBridgeState }>(
+      '/api/ra-world/study-tick',
+      {
+        method: 'POST',
+        body: JSON.stringify(domain ? { domain } : {}),
+      }
+    ),
+
+  // 24/7 Virtual World, Sovereignty Mode, Automation & Mutual Repair
+  getEvolvingWorldState: () =>
+    apiFetch<{ success: boolean; state: SovereignVirtualWorldState }>(
+      `/api/world-evolving/state?t=${Date.now()}`,
+      { cache: 'no-store' }
+    ),
+  setSovereigntyMode: (enabled: boolean) =>
+    apiFetch<{ success: boolean; state: SovereignVirtualWorldState }>(
+      '/api/world-evolving/sovereignty',
+      {
+        method: 'POST',
+        body: JSON.stringify({ enabled }),
+      }
+    ),
+  runWorldAutomation: () =>
+    apiFetch<{ success: boolean; run: InterfaceAutomationRun; state: SovereignVirtualWorldState }>(
+      '/api/world-evolving/run-automation',
+      { method: 'POST', body: JSON.stringify({}) }
+    ),
+  runWorldEvolutionCycle: (goal?: string) =>
+    apiFetch<{ success: boolean; summary: string; state: SovereignVirtualWorldState }>(
+      '/api/world-evolving/run-cycle',
+      { method: 'POST', body: JSON.stringify(goal ? { goal } : {}) }
+    ),
+  runMutualHeartbeat: () =>
+    apiFetch<{
+      success: boolean;
+      nodes: { zaric: PeerNodeStatus; ra: PeerNodeStatus };
+      state: SovereignVirtualWorldState;
+    }>('/api/world-evolving/heartbeat', { method: 'POST', body: JSON.stringify({}) }),
+  repairWorldPeer: (target: 'ZARIC' | 'RA') =>
+    apiFetch<{ success: boolean; message: string; state: SovereignVirtualWorldState }>(
+      '/api/world-evolving/repair',
+      { method: 'POST', body: JSON.stringify({ target }) }
+    ),
+  takeWorldSnapshot: (reason?: string) =>
+    apiFetch<{ success: boolean; snapshot: WorldSnapshotMeta; state: SovereignVirtualWorldState }>(
+      '/api/world-evolving/snapshots',
+      { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }
+    ),
+  restoreWorldSnapshot: (snapshotId: string) =>
+    apiFetch<{
+      success: boolean;
+      ok: boolean;
+      snapshotId: string;
+      restoredFiles: number;
+      message: string;
+      state: SovereignVirtualWorldState;
+    }>(`/api/world-evolving/snapshots/${encodeURIComponent(snapshotId)}/restore`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  updateWorldGoals: (goals: string[]) =>
+    apiFetch<{ success: boolean; memory: PersistentProjectMemory; state: SovereignVirtualWorldState }>(
+      '/api/world-evolving/goals',
+      { method: 'PUT', body: JSON.stringify({ goals }) }
+    ),
+  downloadPeerRecreationBlueprint: async () => {
+    const token = authStorage.getToken();
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (firebaseTokenGetter) {
+      try {
+        const fbToken = await firebaseTokenGetter();
+        if (fbToken) headers.set('X-Firebase-Token', fbToken);
+      } catch {
+        // ignore
+      }
+    }
+    headers.set('X-Requested-With', 'Zaric-App');
+    const res = await fetch('/api/bridge/recreate-blueprint', { headers, credentials: 'include' });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody?.error || 'Could not download Peer Reconstruction Blueprint.');
+    }
+    const blob = await res.blob();
+    const dlUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = 'ra-zaric-peer-blueprint.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(dlUrl);
+    return 'ra-zaric-peer-blueprint.zip';
+  },
+
+  // Zaric Book-Locked Embodiment Sync & Worker Metrics Persist
+  syncZaricEmbodiment: (params: { zone?: string; intention?: string; motionFocus?: string }) =>
+    apiFetch<{ success: boolean; state: RaWorldBridgeState; exchange: RaWorldBridgeExchange }>(
+      '/api/ra-world/sync-embodiment',
+      {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }
+    ),
+  persistRaWorldMetrics: (metrics: RaWorldEconomicMetrics) =>
+    apiFetch<{ success: boolean; metrics: RaWorldEconomicMetrics }>(
+      '/api/ra-world/metrics/persist',
+      {
+        method: 'POST',
+        body: JSON.stringify({ metrics }),
+      }
+    ),
+
+  // Privacy Guardian, Leak Scanner & WireGuard VPN Generator
+  getPrivacyGuardianStatus: () =>
+    apiFetch<{ success: boolean; report: PrivacyGuardianReport }>('/api/privacy/guardian-status'),
+  scanPrivacyLeaks: () =>
+    apiFetch<{ success: boolean; report: PrivacyGuardianReport }>('/api/privacy/scan-leaks', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  generateWireGuardConfig: (params: {
+    dnsProvider?: 'cloudflare' | 'quad9' | 'mullvad';
+    fullTunnelKillSwitch?: boolean;
+    endpointHost?: string;
+    serverPublicKey?: string;
+    clientAddressSuffix?: number;
+  }) =>
+    apiFetch<{ success: boolean; config: WireGuardGeneratedConfig }>('/api/privacy/wireguard-generate', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  // Self-Architect Isolated Sandbox Writer & Runner
+  writeArchitectSandboxFile: (params: { projectId?: string; filePath: string; content: string }) =>
+    apiFetch<{ success: boolean; path: string; bytes: number }>('/api/architect/sandbox-write', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+  runArchitectSandboxCode: (params: {
+    projectId?: string;
+    filePath?: string;
+    code?: string;
+    language?: 'js' | 'html';
+  }) =>
+    apiFetch<{ success: boolean; result: SandboxRunResult }>('/api/architect/sandbox-run', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  // Autonomous Sub-Persona Fleet AI
+  getPersonaAutonomyStatus: () =>
+    apiFetch<{ success: boolean; summary: PersonaAutonomyFleetSummary }>('/api/personas/autonomy'),
+  togglePersonaAutonomy: (enabled: boolean) =>
+    apiFetch<{ success: boolean; summary: PersonaAutonomyFleetSummary }>('/api/personas/autonomy/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    }),
+  triggerPersonaAutonomyTick: (personaId?: string, expandWorld = true) =>
+    apiFetch<{
+      success: boolean;
+      personaState: PersonaAutonomousMindState;
+      summary: PersonaAutonomyFleetSummary;
+    }>('/api/personas/autonomy/tick', {
+      method: 'POST',
+      body: JSON.stringify({ personaId, expandWorld }),
+    }),
+  deployAllPersonasToRaWorld: () =>
+    apiFetch<{
+      success: boolean;
+      deployedCount: number;
+      failedCount: number;
+      errors: string[];
+      summary: PersonaAutonomyFleetSummary;
+    }>('/api/personas/autonomy/deploy-all', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  // RA 5-Layer Pyramid Mind
+  getRaPyramidState: () =>
+    apiFetch<{ success: boolean; state: RaPyramidState }>('/api/ra-pyramid/state'),
+  askRaPyramid: (question: string, verifyWithWeb = true) =>
+    apiFetch<{ success: boolean; result: RaPyramidAscentResult; state: RaPyramidState }>(
+      '/api/ra-pyramid/ask',
+      {
+        method: 'POST',
+        body: JSON.stringify({ question, verifyWithWeb }),
+      }
+    ),
+  addRaPyramidMemory: (title: string, content: string) =>
+    apiFetch<{ success: boolean; entry: RaPyramidMemoryEntry; state: RaPyramidState }>(
+      '/api/ra-pyramid/memory',
+      {
+        method: 'POST',
+        body: JSON.stringify({ title, content }),
+      }
+    ),
+  editRaPyramidMemory: (id: string, patch: { title?: string; content?: string }) =>
+    apiFetch<{ success: boolean; entry: RaPyramidMemoryEntry; state: RaPyramidState }>(
+      `/api/ra-pyramid/memory/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(patch),
+      }
+    ),
+  eraseRaPyramidMemory: (id: string) =>
+    apiFetch<{ success: boolean; state: RaPyramidState }>(
+      `/api/ra-pyramid/memory/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+  verifyRaPyramidStone: () =>
+    apiFetch<{ success: boolean; valid: boolean; stoneCount: number }>('/api/ra-pyramid/stone/verify'),
 };

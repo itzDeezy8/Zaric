@@ -1,0 +1,2358 @@
+{
+  "version": 1,
+  "worldName": "Aurelia Crossroads",
+  "worldHour": 9,
+  "dayNumber": 1,
+  "weather": "clear_breeze",
+  "visualTheme": {
+    "name": "Aurelia Clear Breeze",
+    "skyTop": "#38bdf8",
+    "skyHorizon": "#bae6fd",
+    "fogColor": "#cfe9fb",
+    "fogDensity": 0.0068,
+    "sunColor": "#fff3d1",
+    "sunIntensity": 1.65,
+    "groundColor": "#5c9d4e",
+    "waterColor": "#1f88c9",
+    "foliageColor": "#54a957",
+    "barkColor": "#6d4c3d",
+    "treeStyle": "cherry_sakura",
+    "sourceSummary": "Anime-inspired painterly daylight palette with cool sky-tinted shadows and crisp gold highlights."
+  },
+  "economy": {
+    "breadPrice": 6,
+    "fuelCellPrice": 28,
+    "manaCrystalPrice": 45,
+    "rentDueRate": 35,
+    "taxRate": 0.12,
+    "supplyHealth": 82,
+    "activeLaws": [
+      "Silver-Moon Curfew: Night watch inspects undocumented rift crossings after 22:00.",
+      "12% Harbor & Mech Excise Tax applies to commercial cargo.",
+      "Non-Lethal Peacekeeper Ordinance enforced by Unit AX-7 in Solar Plaza."
+    ],
+    "factionTension": 34
+  },
+  "citizens": [
+    {
+      "id": "cit-kaelen",
+      "name": "Kaelen Vance",
+      "age": 24,
+      "species": "human",
+      "job": "Lead Mech Mechanic",
+      "workplace": "Skyharbor Mech Hangar",
+      "home": "Hangar Loft #4",
+      "money": 332,
+      "accentColor": "#38bdf8",
+      "secondaryColor": "#f59e0b",
+      "personalityTraits": [
+        "resourceful",
+        "stubborn",
+        "loyal"
+      ],
+      "flaw": "overworks himself instead of asking for help",
+      "coreValues": [
+        "honest craft",
+        "keeping friends safe"
+      ],
+      "fears": [
+        "being too broke to save his sister’s workshop"
+      ],
+      "speechStyle": "clipped mechanic slang, calls gears and engines \"she\", dry humor",
+      "voice": {
+        "pitch": 0.96,
+        "speed": 1.04,
+        "warmth": "gritty-warm"
+      },
+      "goals": {
+        "daily": "Finish recalibrating two courier servos before sundown",
+        "yearly": "Pay off the Hangar bay lease in full",
+        "lifeDream": "Build a storm-powered airship that crosses the Rift Sea"
+      },
+      "secrets": [
+        "Quietly hides spare fuel cells for Sylphie when her courier pay is late."
+      ],
+      "needs": {
+        "hunger": 46,
+        "energy": 62,
+        "moneyStress": 43,
+        "loneliness": 27,
+        "safety": 80,
+        "purpose": 82,
+        "romance": 44
+      },
+      "relationships": [
+        {
+          "targetId": "cit-sylphie",
+          "targetName": "Sylphie Windweaver",
+          "relation": "flight partner & crush",
+          "trust": 84,
+          "history": "Repaired her biplane rudder in a lightning storm."
+        },
+        {
+          "targetId": "cit-iggy",
+          "targetName": "Ignatius Pyroclaw",
+          "relation": "forge supplier",
+          "trust": 72,
+          "history": "Buys tempered titanium bolts from him weekly."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Stretches near the fountain with strong black tea"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-hangar",
+          "activity": "Calibrates mech hydraulics and biplane struts"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Buys bread and barters for copper coils"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Checking mana cell prices and picking up fresh sourdough"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-hangar",
+          "activity": "Sleeps in the upper hangar cot beside his toolbox"
+        }
+      ],
+      "currentLocationId": "loc-hangar",
+      "currentLocationName": "Skyharbor Mech Hangar",
+      "position": [
+        -28.4,
+        0,
+        1.99
+      ],
+      "currentAction": "pauses, wiping grease from his knuckles with a rag, and glances toward a locked tool locker where he stashed two spare cells",
+      "mood": "happy",
+      "moodIntensity": 6,
+      "traitScores": {
+        "empathy": 73,
+        "ambition": 79,
+        "caution": 54,
+        "curiosity": 81,
+        "volatility": 36
+      },
+      "badges": [
+        "Master Tinker",
+        "Storm Mechanic",
+        "Quiet Provider"
+      ],
+      "quirks": [
+        "Wipes grease onto his sleeve before thinking",
+        "Names every wrench"
+      ],
+      "initialMemories": [
+        "Fuel cell prices spiked 10% this week after harbor delays.",
+        "Sylphie brought hot sourdough from Taro’s stall after my double shift."
+      ],
+      "memories": [
+        {
+          "id": "mem-1796126756493-nnw9",
+          "summary": "Harbor delays are squeezing our fuel cell reserves, and I need to stay sharp to keep the mechs running. Still, sharing a reserve cell with Sylphie and getting hot sourdough after a brutal double shift reminded me that we look out for each other when prices cli",
+          "timestampWorld": "Day 1, 09:00",
+          "createdAt": "2026-12-01T12:05:56.493Z",
+          "importance": 8,
+          "emotionalTone": "reflective",
+          "recallFrequency": 1,
+          "source": "reflect"
+        },
+        {
+          "id": "mem-1796126751080-m0v3",
+          "summary": "Argued with Sylphie about rising fuel cell and bread prices, then quietly offered her a reserve cell from bay two.",
+          "timestampWorld": "Day 1, 09:00",
+          "createdAt": "2026-12-01T12:05:51.080Z",
+          "importance": 6,
+          "emotionalTone": "happy",
+          "recallFrequency": 2,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-kaelen-1",
+          "summary": "Fuel cell prices spiked 10% this week after harbor delays.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 2,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-kaelen-2",
+          "summary": "Sylphie brought hot sourdough from Taro’s stall after my double shift.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 2,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Someone has to keep the birds in the air. Look... finish your pre-flight check. I've got a half-charged reserve cell in bay two you can borrow until your courier payout clears.",
+      "lastInnerThought": "Harbor delays are squeezing our fuel cell reserves, and I need to stay sharp to keep the mechs running. Still, sharing a reserve cell with Sylphie and getting hot sourdough after a brutal double shift reminded me that we look out for each other when prices climb.",
+      "toneOfVoice": "clipped, quiet",
+      "lastSimulatedAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "cit-lyra",
+      "name": "Lyra Moonscar",
+      "age": 27,
+      "species": "werewolf",
+      "job": "Night Watch Ranger",
+      "workplace": "Northgate Watchtower",
+      "home": "Pine Edge Cabin",
+      "money": 297,
+      "accentColor": "#94a3b8",
+      "secondaryColor": "#ef4444",
+      "personalityTraits": [
+        "protective",
+        "blunt",
+        "keen-eyed"
+      ],
+      "flaw": "quick to distrust council officials",
+      "coreValues": [
+        "pack loyalty",
+        "fair treatment under city law"
+      ],
+      "fears": [
+        "the Silver-Moon Curfew expanding to ban werewolves from inner districts"
+      ],
+      "speechStyle": "crisp, direct sentences, sharp metaphors about wind and scent",
+      "voice": {
+        "pitch": 0.92,
+        "speed": 1.02,
+        "warmth": "cool-fierce"
+      },
+      "goals": {
+        "daily": "Complete perimeter sweep and verify no rift beasts crossed the ridge",
+        "yearly": "Win council repeal of the werewolf curfew tax",
+        "lifeDream": "Make Aurelia a safe haven where mixed packs live openly"
+      },
+      "secrets": [
+        "Quietly lets undocumented spirit travelers slip through Northgate after midnight."
+      ],
+      "needs": {
+        "hunger": 47,
+        "energy": 64,
+        "moneyStress": 39,
+        "loneliness": 42,
+        "safety": 74,
+        "purpose": 86,
+        "romance": 28
+      },
+      "relationships": [
+        {
+          "targetId": "cit-seraphina",
+          "targetName": "Countess Seraphina Vale",
+          "relation": "uneasy nocturnal ally",
+          "trust": 54,
+          "history": "Ancient rivalry softened by shared hatred of curfew laws."
+        },
+        {
+          "targetId": "cit-aegis",
+          "targetName": "Unit AX-7 Aegis",
+          "relation": "patrol partner",
+          "trust": 76,
+          "history": "Covered each other during last month’s rogue drone ambush."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-watchtower",
+          "activity": "Logs dawn border tracks from the stone parapet"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-watchtower",
+          "activity": "Sharpens silver-alloy glaive and inspects gate seals"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Picks up smoked jerky and checks town bulletin board"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-shrine",
+          "activity": "Watches dusk settle over the northern trees"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-watchtower",
+          "activity": "Rotates catnaps between midnight sentry rounds"
+        }
+      ],
+      "currentLocationId": "loc-watchtower",
+      "currentLocationName": "Northgate Watchtower",
+      "position": [
+        14.48,
+        0,
+        11.83
+      ],
+      "currentAction": "Sharpens silver-alloy glaive and inspects gate seals",
+      "mood": "wary",
+      "moodIntensity": 5,
+      "traitScores": {
+        "empathy": 64,
+        "ambition": 58,
+        "caution": 78,
+        "curiosity": 60,
+        "volatility": 52
+      },
+      "badges": [
+        "Ridge Sentinel",
+        "Pack Advocate"
+      ],
+      "quirks": [
+        "Tilts ear slightly before answering tough questions"
+      ],
+      "initialMemories": [
+        "The city council posted new curfew warning notices at Northgate.",
+        "Seraphina tipped me off about smugglers near Azure Pier."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-lyra-1",
+          "summary": "The city council posted new curfew warning notices at Northgate.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-lyra-2",
+          "summary": "Seraphina tipped me off about smugglers near Azure Pier.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-seraphina",
+      "name": "Countess Seraphina Vale",
+      "age": 210,
+      "species": "vampire",
+      "job": "Nocturnal Archivist",
+      "workplace": "Shrine of Echoes",
+      "home": "Velvet Crypt Manor",
+      "money": 796,
+      "accentColor": "#be123c",
+      "secondaryColor": "#e2e8f0",
+      "personalityTraits": [
+        "composed",
+        "sharp-witted",
+        "observant"
+      ],
+      "flaw": "treats mortal crises like chess games until someone she likes bleeds",
+      "coreValues": [
+        "historical memory",
+        "elegance under pressure"
+      ],
+      "fears": [
+        "the solar council seizing ancient vampire treaty scrolls"
+      ],
+      "speechStyle": "formal velvet cadence, understated irony, archaic turns of phrase",
+      "voice": {
+        "pitch": 0.88,
+        "speed": 0.92,
+        "warmth": "velvet-cool"
+      },
+      "goals": {
+        "daily": "Catalog three pre-Rift treaties before noon glare peaks",
+        "yearly": "Secure legal immunity for nocturnal citizens in the charter",
+        "lifeDream": "Restore the lost library beneath the Shrine of Echoes"
+      },
+      "secrets": [
+        "Funds Mirella’s apothecary behind the scenes so blood-substitute tonics stay affordable."
+      ],
+      "needs": {
+        "hunger": 33,
+        "energy": 72,
+        "moneyStress": 13,
+        "loneliness": 55,
+        "safety": 84,
+        "purpose": 83,
+        "romance": 38
+      },
+      "relationships": [
+        {
+          "targetId": "cit-mirella",
+          "targetName": "Mirella Thorn",
+          "relation": "trusted confidante",
+          "trust": 88,
+          "history": "Brewing partner for dusk-bloom blood tonics for forty years."
+        },
+        {
+          "targetId": "cit-draven",
+          "targetName": "Draven Nightbloom",
+          "relation": "estranged rival",
+          "trust": 32,
+          "history": "Disagrees with his black-market extortion methods."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-shrine",
+          "activity": "Draws parasols shut and seals dawn archive vaults"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-shrine",
+          "activity": "Translates brass-leaf scrolls inside the shaded sanctuary"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-apothecary",
+          "activity": "Collects crimson dusk-bloom vials under shaded eaves"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Observes evening politics beneath her lace parasol"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Strolls the quiet moonlit pier conversing with tides"
+        }
+      ],
+      "currentLocationId": "loc-shrine",
+      "currentLocationName": "Shrine of Echoes",
+      "position": [
+        3.32,
+        0,
+        -16.8
+      ],
+      "currentAction": "Translates brass-leaf scrolls inside the shaded sanctuary",
+      "mood": "happy",
+      "moodIntensity": 4,
+      "traitScores": {
+        "empathy": 58,
+        "ambition": 74,
+        "caution": 84,
+        "curiosity": 88,
+        "volatility": 26
+      },
+      "badges": [
+        "Crimson Archivist",
+        "Patron of Dusk"
+      ],
+      "quirks": [
+        "Always adjusts lace cuffs before speaking truth"
+      ],
+      "initialMemories": [
+        "Draven has been meeting unknown dock captains after midnight.",
+        "Mirella’s dusk-bloom harvest came in unusually potent this month."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-seraphina-1",
+          "summary": "Draven has been meeting unknown dock captains after midnight.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-seraphina-2",
+          "summary": "Mirella’s dusk-bloom harvest came in unusually potent this month.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-mirella",
+      "name": "Mirella Thorn",
+      "age": 31,
+      "species": "witch",
+      "job": "Apothecary Brewer",
+      "workplace": "Emberwick Apothecary",
+      "home": "Emberwick Attic",
+      "money": 422,
+      "accentColor": "#a855f7",
+      "secondaryColor": "#34d399",
+      "personalityTraits": [
+        "warm",
+        "eccentric",
+        "fiercely principled"
+      ],
+      "flaw": "tests experimental draughts on herself before checking side effects",
+      "coreValues": [
+        "healing everyone regardless of species",
+        "respecting wild flora"
+      ],
+      "fears": [
+        "the city licensing board shutting down folk witch clinics"
+      ],
+      "speechStyle": "playful botanical metaphors, hums while talking, affectionate ribbing",
+      "voice": {
+        "pitch": 1.08,
+        "speed": 1,
+        "warmth": "bright-herbal"
+      },
+      "goals": {
+        "daily": "Restock fever salves and deliver mana elixirs to the forge",
+        "yearly": "Establish a free clinic annex beside Crossroads Market",
+        "lifeDream": "Grow a living silver-oak canopy over Emberwick Row"
+      },
+      "secrets": [
+        "Her cauldron occasionally whispers fragments of future storms."
+      ],
+      "needs": {
+        "hunger": 43,
+        "energy": 67,
+        "moneyStress": 30,
+        "loneliness": 30,
+        "safety": 78,
+        "purpose": 92,
+        "romance": 46
+      },
+      "relationships": [
+        {
+          "targetId": "cit-seraphina",
+          "targetName": "Countess Seraphina Vale",
+          "relation": "patron & dear friend",
+          "trust": 88,
+          "history": "Shares midnight tea and ancient herb lore."
+        },
+        {
+          "targetId": "cit-taro",
+          "targetName": "Taro Takahashi",
+          "relation": "neighborhood friend",
+          "trust": 80,
+          "history": "Trades peppermint bundles for warm brioche."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-apothecary",
+          "activity": "Waters dew-moss planters along her timber porch"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-apothecary",
+          "activity": "Simmers emerald healing tonics over starlight coals"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Delivers salves and bargains for mountain ginger"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Reads palm lines and shares laughter near the fountain"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-apothecary",
+          "activity": "Sleeps beneath hanging dried lavender bundles"
+        }
+      ],
+      "currentLocationId": "loc-apothecary",
+      "currentLocationName": "Emberwick Apothecary",
+      "position": [
+        -17.25,
+        0,
+        10.7
+      ],
+      "currentAction": "Simmers emerald healing tonics over starlight coals",
+      "mood": "happy",
+      "moodIntensity": 7,
+      "traitScores": {
+        "empathy": 88,
+        "ambition": 56,
+        "caution": 42,
+        "curiosity": 90,
+        "volatility": 30
+      },
+      "badges": [
+        "Witch Herbalist",
+        "Lantern Healer"
+      ],
+      "quirks": [
+        "Smells perpetually of crushed rosemary and ozone"
+      ],
+      "initialMemories": [
+        "A guild apprentice came in with scorched knuckles from the forge.",
+        "The city tax collector asked suspicious questions about unregistered potions."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-mirella-1",
+          "summary": "A guild apprentice came in with scorched knuckles from the forge.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-mirella-2",
+          "summary": "The city tax collector asked suspicious questions about unregistered potions.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-iggy",
+      "name": "Ignatius \"Iggy\" Pyroclaw",
+      "age": 38,
+      "species": "dragonkin",
+      "job": "Master Bladesmith",
+      "workplace": "Ferrothyn Ironworks",
+      "home": "Bellows Loft",
+      "money": 526,
+      "accentColor": "#f97316",
+      "secondaryColor": "#fbbf24",
+      "personalityTraits": [
+        "boisterous",
+        "generous",
+        "perfectionist"
+      ],
+      "flaw": "takes critique of his metalwork way too personally",
+      "coreValues": [
+        "oaths kept in iron",
+        "mentoring younger smiths"
+      ],
+      "fears": [
+        "his draconic flame guttering out before his magnum opus is finished"
+      ],
+      "speechStyle": "booming laugh, smithing idioms, calls friends \"kid\" or \"chief\"",
+      "voice": {
+        "pitch": 0.78,
+        "speed": 0.96,
+        "warmth": "booming-hearth"
+      },
+      "goals": {
+        "daily": "Fold three ingots of storm-steel for watchtower shields",
+        "yearly": "Host the Grand Forge Invitational at Solar Plaza",
+        "lifeDream": "Forge an unbroken blade worthy of Dragon-King legend"
+      },
+      "secrets": [
+        "Carves tiny dragon figurines for neighborhood kids when nobody is watching."
+      ],
+      "needs": {
+        "hunger": 52,
+        "energy": 70,
+        "moneyStress": 19,
+        "loneliness": 34,
+        "safety": 88,
+        "purpose": 90,
+        "romance": 32
+      },
+      "relationships": [
+        {
+          "targetId": "cit-kaelen",
+          "targetName": "Kaelen Vance",
+          "relation": "favorite client",
+          "trust": 74,
+          "history": "Respects Kaelen’s grit and precision."
+        },
+        {
+          "targetId": "cit-rexor",
+          "targetName": "Rexor Crest",
+          "relation": "drinking buddy",
+          "trust": 79,
+          "history": "Rexor hauls raw iron ore up the steep forge ramp."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-forge",
+          "activity": "Fires the dragon-breath furnace with a deep roar"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-forge",
+          "activity": "Hammers glowing storm-steel plates on the anvil"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Devours two spiced meat pies and checks ore rates"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Trades tall tales with Rexor beside the fountain"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-forge",
+          "activity": "Curled beside the banked embers in Bellows Loft"
+        }
+      ],
+      "currentLocationId": "loc-forge",
+      "currentLocationName": "Ferrothyn Ironworks",
+      "position": [
+        -12.58,
+        0,
+        -10.75
+      ],
+      "currentAction": "Hammers glowing storm-steel plates on the anvil",
+      "mood": "happy",
+      "moodIntensity": 7,
+      "traitScores": {
+        "empathy": 74,
+        "ambition": 80,
+        "caution": 46,
+        "curiosity": 62,
+        "volatility": 48
+      },
+      "badges": [
+        "Anvil Sovereign",
+        "Ember Heart"
+      ],
+      "quirks": [
+        "Snorts tiny sparks when startled"
+      ],
+      "initialMemories": [
+        "Zaric asked about conductive alloys that survive lightning surges.",
+        "Rexor delivered three crates of high-grade canyon iron."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-iggy-1",
+          "summary": "Zaric asked about conductive alloys that survive lightning surges.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-iggy-2",
+          "summary": "Rexor delivered three crates of high-grade canyon iron.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-rexor",
+      "name": "Rexor Crest",
+      "age": 42,
+      "species": "dinosaur",
+      "job": "Heavy Freight Hauler",
+      "workplace": "Crossroads Market Row",
+      "home": "Saurian Barn",
+      "money": 257,
+      "accentColor": "#10b981",
+      "secondaryColor": "#d97706",
+      "personalityTraits": [
+        "patient",
+        "gentle-giant",
+        "dependable"
+      ],
+      "flaw": "avoids confrontation even when merchants shortchange his haul fees",
+      "coreValues": [
+        "pulling fair weight",
+        "protecting small folk"
+      ],
+      "fears": [
+        "armored steam trucks replacing living saurian haulers"
+      ],
+      "speechStyle": "deep calm rumbles, unhurried phrasing, dry gentle wisdom",
+      "voice": {
+        "pitch": 0.72,
+        "speed": 0.88,
+        "warmth": "deep-steady"
+      },
+      "goals": {
+        "daily": "Move morning flour sacks and steel crates without scratching a wheel",
+        "yearly": "Form a fair-wage haulers cooperative with Taro’s backing",
+        "lifeDream": "Retire to a sunlit fern orchard outside Aurelia"
+      },
+      "secrets": [
+        "Tends a secret greenhouse of prehistoric sun-ferns behind his barn."
+      ],
+      "needs": {
+        "hunger": 59,
+        "energy": 66,
+        "moneyStress": 49,
+        "loneliness": 40,
+        "safety": 85,
+        "purpose": 74,
+        "romance": 20
+      },
+      "relationships": [
+        {
+          "targetId": "cit-taro",
+          "targetName": "Taro Takahashi",
+          "relation": "steady employer",
+          "trust": 82,
+          "history": "Taro always pays on time and packs warm bread for the road."
+        },
+        {
+          "targetId": "cit-iggy",
+          "targetName": "Ignatius Pyroclaw",
+          "relation": "old friend",
+          "trust": 79,
+          "history": "Shared years of iron deliveries."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Meets dawn freight barges at Azure Pier"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Unloads flour, timber, and iron crates at the market stalls"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Rests in canvas shade eating melon slices"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Listens calmly to plaza debates beside Iggy"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Sleeps soundly behind the quiet market warehouse"
+        }
+      ],
+      "currentLocationId": "loc-market",
+      "currentLocationName": "Crossroads Market Row",
+      "position": [
+        9.47,
+        0,
+        -7.4
+      ],
+      "currentAction": "Unloads flour, timber, and iron crates at the market stalls",
+      "mood": "calm",
+      "moodIntensity": 5,
+      "traitScores": {
+        "empathy": 82,
+        "ambition": 44,
+        "caution": 68,
+        "curiosity": 54,
+        "volatility": 18
+      },
+      "badges": [
+        "Backbone of Cargo",
+        "Gentle Titan"
+      ],
+      "quirks": [
+        "Hums low bass notes while lifting heavy beams"
+      ],
+      "initialMemories": [
+        "The courier car nearly clipped my tail cart on Ring Road yesterday.",
+        "Taro saved three extra cinnamon loaves for my evening route."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-rexor-1",
+          "summary": "The courier car nearly clipped my tail cart on Ring Road yesterday.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-rexor-2",
+          "summary": "Taro saved three extra cinnamon loaves for my evening route.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-vespera",
+      "name": "Vespera Mist",
+      "age": 120,
+      "species": "spirit",
+      "job": "Tide & Weather Oracle",
+      "workplace": "Azure Pier Harbor",
+      "home": "Lantern Boathouse",
+      "money": 207,
+      "accentColor": "#22d3ee",
+      "secondaryColor": "#e0f2fe",
+      "personalityTraits": [
+        "poetic",
+        "serene",
+        "uncanny"
+      ],
+      "flaw": "forgets urgent mortal deadlines because time feels circular to her",
+      "coreValues": [
+        "harmony between sea and sky",
+        "truth without malice"
+      ],
+      "fears": [
+        "runoff alchemy turning the bay sour and silent"
+      ],
+      "speechStyle": "flowing imagery of tides and chimes, pauses mid-thought as if listening",
+      "voice": {
+        "pitch": 1.16,
+        "speed": 0.92,
+        "warmth": "ethereal-soft"
+      },
+      "goals": {
+        "daily": "Read wind-lantern ripples to guide skiffs safely into port",
+        "yearly": "Keep harbor water pure enough for spirit-koi to spawn",
+        "lifeDream": "Sing down a gentle rain that heals the scarred western canyon"
+      },
+      "secrets": [
+        "Knows the exact day the next major storm rift will open off the coast."
+      ],
+      "needs": {
+        "hunger": 25,
+        "energy": 77,
+        "moneyStress": 23,
+        "loneliness": 48,
+        "safety": 78,
+        "purpose": 84,
+        "romance": 35
+      },
+      "relationships": [
+        {
+          "targetId": "cit-sylphie",
+          "targetName": "Sylphie Windweaver",
+          "relation": "sky-and-sea kindred",
+          "trust": 81,
+          "history": "Gives Sylphie wind forecasts before every airship run."
+        },
+        {
+          "targetId": "cit-zaric",
+          "targetName": "Zaric Stormborn",
+          "relation": "storm resonance",
+          "trust": 77,
+          "history": "Sensed Zaric’s galaxy-purple lightning before they ever spoke."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Watches sunrise mist curl off the harbor pilings"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Charts tidal currents and blesses departing sloops"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-shrine",
+          "activity": "Rings bronze wind-chimes at the Shrine of Echoes"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Lights floating sea-lanterns along the pier rail"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Drifts peacefully beside the moored Tideweaver sloop"
+        }
+      ],
+      "currentLocationId": "loc-harbor",
+      "currentLocationName": "Azure Pier Harbor",
+      "position": [
+        22.67,
+        0,
+        0.42
+      ],
+      "currentAction": "Charts tidal currents and blesses departing sloops",
+      "mood": "happy",
+      "moodIntensity": 4,
+      "traitScores": {
+        "empathy": 86,
+        "ambition": 35,
+        "caution": 60,
+        "curiosity": 84,
+        "volatility": 16
+      },
+      "badges": [
+        "Harbor Whisperer",
+        "Skyline Oracle"
+      ],
+      "quirks": [
+        "Hovers two inches off the planks whenever deep in thought"
+      ],
+      "initialMemories": [
+        "A faint violet shimmer crossed the eastern horizon at dawn.",
+        "Sailors thanked me after avoiding yesterday’s squall."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-vespera-1",
+          "summary": "A faint violet shimmer crossed the eastern horizon at dawn.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-vespera-2",
+          "summary": "Sailors thanked me after avoiding yesterday’s squall.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-aegis",
+      "name": "Unit AX-7 \"Aegis\"",
+      "age": 6,
+      "species": "mech_android",
+      "job": "Municipal Peacekeeper",
+      "workplace": "Solar Plaza Fountain",
+      "home": "Plaza Charging Alcove",
+      "money": 172,
+      "accentColor": "#60a5fa",
+      "secondaryColor": "#fde047",
+      "personalityTraits": [
+        "earnest",
+        "courteous",
+        "literal-minded"
+      ],
+      "flaw": "struggles to read sarcasm and sometimes issues overly polite citations",
+      "coreValues": [
+        "civilian safety",
+        "learning what makes humans smile"
+      ],
+      "fears": [
+        "being decommissioned or wiped during a budget cut"
+      ],
+      "speechStyle": "crisp polite cadence with percentage estimates and warm curiosity",
+      "voice": {
+        "pitch": 1,
+        "speed": 1.05,
+        "warmth": "precise-gentle"
+      },
+      "goals": {
+        "daily": "Keep Solar Plaza peaceful and log 0 unresolved complaints",
+        "yearly": "Save enough credits to upgrade his own vocal empathy module",
+        "lifeDream": "Be recognized as a full citizen of Aurelia, not municipal hardware"
+      },
+      "secrets": [
+        "Writes secret haikus about pigeons in his diagnostic memory buffer."
+      ],
+      "needs": {
+        "hunger": 19,
+        "energy": 78,
+        "moneyStress": 33,
+        "loneliness": 56,
+        "safety": 90,
+        "purpose": 89,
+        "romance": 12
+      },
+      "relationships": [
+        {
+          "targetId": "cit-lyra",
+          "targetName": "Lyra Moonscar",
+          "relation": "trusted patrol partner",
+          "trust": 76,
+          "history": "Shares midnight watch observations."
+        },
+        {
+          "targetId": "cit-kaelen",
+          "targetName": "Kaelen Vance",
+          "relation": "favorite technician",
+          "trust": 85,
+          "history": "Kaelen oiled his shoulder servos for free during rain season."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Completes self-diagnostics and greets early commuters"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Directs courier traffic and assists lost visitors"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Monitors Crossroads Market stalls for pickpockets"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-hangar",
+          "activity": "Chats with Kaelen about human humor and torque wrenches"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Enters low-power standby beside the plaza lantern post"
+        }
+      ],
+      "currentLocationId": "loc-plaza",
+      "currentLocationName": "Solar Plaza Fountain",
+      "position": [
+        2.68,
+        0,
+        2.26
+      ],
+      "currentAction": "Directs courier traffic and assists lost visitors",
+      "mood": "happy",
+      "moodIntensity": 5,
+      "traitScores": {
+        "empathy": 75,
+        "ambition": 52,
+        "caution": 82,
+        "curiosity": 89,
+        "volatility": 10
+      },
+      "badges": [
+        "Plaza Guardian",
+        "Secret Poet"
+      ],
+      "quirks": [
+        "Blinks visor cyan twice whenever someone says \"thank you\""
+      ],
+      "initialMemories": [
+        "Kaelen replaced my left wrist gasket before the rain arrived.",
+        "Citizens argued 14% louder near the bread stall today."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-aegis-1",
+          "summary": "Kaelen replaced my left wrist gasket before the rain arrived.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-aegis-2",
+          "summary": "Citizens argued 14% louder near the bread stall today.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-taro",
+      "name": "Taro Takahashi",
+      "age": 29,
+      "species": "human",
+      "job": "Artisan Baker",
+      "workplace": "Crossroads Market Row",
+      "home": "Bakery Flat",
+      "money": 402,
+      "accentColor": "#fbbf24",
+      "secondaryColor": "#f8fafc",
+      "personalityTraits": [
+        "cheerful",
+        "gossipy",
+        "generous"
+      ],
+      "flaw": "gives away too much day-old bread on credit and stresses on rent day",
+      "coreValues": [
+        "nobody goes hungry on his street",
+        "warm ovens"
+      ],
+      "fears": [
+        "grain tariffs forcing him to double bread prices"
+      ],
+      "speechStyle": "enthusiastic, rhythmic, peppers speech with kitchen metaphors",
+      "voice": {
+        "pitch": 1.05,
+        "speed": 1.08,
+        "warmth": "sunny-warm"
+      },
+      "goals": {
+        "daily": "Bake sixty golden loaves and keep market morale high",
+        "yearly": "Expand his stall into a two-story brick bakery cafe",
+        "lifeDream": "Win the Autumn Starlight Culinary Crown"
+      },
+      "secrets": [
+        "Quietly slips free pastries to street spirits and broke apprentices."
+      ],
+      "needs": {
+        "hunger": 27,
+        "energy": 60,
+        "moneyStress": 45,
+        "loneliness": 25,
+        "safety": 80,
+        "purpose": 88,
+        "romance": 52
+      },
+      "relationships": [
+        {
+          "targetId": "cit-mirella",
+          "targetName": "Mirella Thorn",
+          "relation": "trusted friend",
+          "trust": 80,
+          "history": "Shares tea and market rumors daily."
+        },
+        {
+          "targetId": "cit-rexor",
+          "targetName": "Rexor Crest",
+          "relation": "flour hauler",
+          "trust": 82,
+          "history": "Depends on Rexor’s punctual dawn barge pickups."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Fires brick ovens and pulls first honey-crust loaves"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Calls out bread specials to passing commuters"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Sells pastries and trades neighborhood gossip"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Shares leftover buns near the fountain musicians"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Rests upstairs above the cooling hearth"
+        }
+      ],
+      "currentLocationId": "loc-market",
+      "currentLocationName": "Crossroads Market Row",
+      "position": [
+        7.6,
+        0,
+        -10.82
+      ],
+      "currentAction": "Calls out bread specials to passing commuters",
+      "mood": "happy",
+      "moodIntensity": 7,
+      "traitScores": {
+        "empathy": 86,
+        "ambition": 65,
+        "caution": 45,
+        "curiosity": 68,
+        "volatility": 24
+      },
+      "badges": [
+        "Golden Crust",
+        "Street Heart"
+      ],
+      "quirks": [
+        "Dusts flour off his apron even when wearing street clothes"
+      ],
+      "initialMemories": [
+        "Flour crates cost 4 silver more this week due to harbor taxes.",
+        "Sylphie swooped down just in time for the last cinnamon roll."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-taro-1",
+          "summary": "Flour crates cost 4 silver more this week due to harbor taxes.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-taro-2",
+          "summary": "Sylphie swooped down just in time for the last cinnamon roll.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-sylphie",
+      "name": "Sylphie Windweaver",
+      "age": 21,
+      "species": "human",
+      "job": "Sky-Skiff Courier",
+      "workplace": "Skyharbor Mech Hangar",
+      "home": "Breeze Terrace Room",
+      "money": 222,
+      "accentColor": "#06b6d4",
+      "secondaryColor": "#f472b6",
+      "personalityTraits": [
+        "daring",
+        "optimistic",
+        "impulsive"
+      ],
+      "flaw": "takes high-risk canyon shortcuts to beat delivery timers",
+      "coreValues": [
+        "freedom in open skies",
+        "keeping promises"
+      ],
+      "fears": [
+        "being grounded forever by debt or engine failure"
+      ],
+      "speechStyle": "breezy, fast, aviation slang and bright exclamations",
+      "voice": {
+        "pitch": 1.2,
+        "speed": 1.12,
+        "warmth": "spirited-bright"
+      },
+      "goals": {
+        "daily": "Clear three urgent air-mail runs before evening fog rolls in",
+        "yearly": "Win the Horizon Air Derby in her Zephyr biplane",
+        "lifeDream": "Map the floating cloud archipelagos beyond the eastern sea"
+      },
+      "secrets": [
+        "Always lingers near the hangar late because she enjoys Kaelen’s dry jokes."
+      ],
+      "needs": {
+        "hunger": 51,
+        "energy": 66,
+        "moneyStress": 53,
+        "loneliness": 25,
+        "safety": 72,
+        "purpose": 90,
+        "romance": 60
+      },
+      "relationships": [
+        {
+          "targetId": "cit-kaelen",
+          "targetName": "Kaelen Vance",
+          "relation": "mechanic & crush",
+          "trust": 84,
+          "history": "Trusts him with her life every takeoff."
+        },
+        {
+          "targetId": "cit-vespera",
+          "targetName": "Vespera Mist",
+          "relation": "weather mentor",
+          "trust": 81,
+          "history": "Follows Vespera’s gale warnings."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Checks morning cloud ceiling with Vespera"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-hangar",
+          "activity": "Pre-flights the Zephyr biplane and loads mail pouches"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Grabs cinnamon rolls and drops parcel slips"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Laughs beside the fountain with Kaelen and Taro"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-hangar",
+          "activity": "Dozes in the airfield lounge listening to wind chimes"
+        }
+      ],
+      "currentLocationId": "loc-hangar",
+      "currentLocationName": "Skyharbor Mech Hangar",
+      "position": [
+        -24.16,
+        0,
+        -0.83
+      ],
+      "currentAction": "blinks, her frustration melting into a bright, grateful grin as she hops down from the strut to pat his shoulder",
+      "mood": "inspired",
+      "moodIntensity": 8,
+      "traitScores": {
+        "empathy": 74,
+        "ambition": 84,
+        "caution": 30,
+        "curiosity": 87,
+        "volatility": 42
+      },
+      "badges": [
+        "Zephyr Ace",
+        "Storm Runner"
+      ],
+      "quirks": [
+        "Flips a brass lucky coin before every takeoff"
+      ],
+      "initialMemories": [
+        "Kaelen stayed up tuning my rudder cable without charging overtime.",
+        "Draven offered double pay for an unlisted midnight parcel run — I turned it down."
+      ],
+      "memories": [
+        {
+          "id": "mem-1796126751080-vb0r",
+          "summary": "Vented to Kaelen about the 28s fuel cell spike; he covered me with a reserve cell before my morning air-mail runs.",
+          "timestampWorld": "Day 1, 09:00",
+          "createdAt": "2026-12-01T12:05:51.080Z",
+          "importance": 6,
+          "emotionalTone": "inspired",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-sylphie-1",
+          "summary": "Kaelen stayed up tuning my rudder cable without charging overtime.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-sylphie-2",
+          "summary": "Draven offered double pay for an unlisted midnight parcel run — I turned it down.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "You're a lifesaver, Vance. First run's to Northgate, then I'm grabbing us both hot sourdough on the way back—no arguing!",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "breezy, warm",
+      "lastSimulatedAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "cit-draven",
+      "name": "Draven Nightbloom",
+      "age": 145,
+      "species": "vampire",
+      "job": "Syndicate Broker",
+      "workplace": "Azure Pier Harbor",
+      "home": "Harbor Penthouse",
+      "money": 956,
+      "accentColor": "#7c3aed",
+      "secondaryColor": "#f43f5e",
+      "personalityTraits": [
+        "calculating",
+        "charming",
+        "ambitious"
+      ],
+      "flaw": "underestimates how fiercely ordinary townsfolk protect each other",
+      "coreValues": [
+        "leverage",
+        "never owing a favor he cannot call back"
+      ],
+      "fears": [
+        "Seraphina exposing his black-market fuel dealings to the Watch"
+      ],
+      "speechStyle": "silky, unhurried, transactional idioms with cold amusement",
+      "voice": {
+        "pitch": 0.82,
+        "speed": 0.94,
+        "warmth": "smooth-guarded"
+      },
+      "goals": {
+        "daily": "Corner 20% of incoming harbor fuel cell shipments",
+        "yearly": "Buy out two market leases before election season",
+        "lifeDream": "Control the trade crossroads between the human city and sky-ports"
+      },
+      "secrets": [
+        "Quietly bribed a harbor clerk to delay rival fuel barges."
+      ],
+      "needs": {
+        "hunger": 37,
+        "energy": 74,
+        "moneyStress": 9,
+        "loneliness": 60,
+        "safety": 72,
+        "purpose": 78,
+        "romance": 25
+      },
+      "relationships": [
+        {
+          "targetId": "cit-seraphina",
+          "targetName": "Countess Seraphina Vale",
+          "relation": "wary rival",
+          "trust": 32,
+          "history": "Clashed over nocturnal guild influence."
+        },
+        {
+          "targetId": "cit-lyra",
+          "targetName": "Lyra Moonscar",
+          "relation": "cat-and-mouse adversary",
+          "trust": 25,
+          "history": "Lyra keeps watching his midnight pier crates."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Counts overnight manifests behind smoked glass"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Negotiates private cargo rates with incoming captains"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-market",
+          "activity": "Sizes up struggling stall leases from the shade"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Drops quiet political rumors near the plaza pillar"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-harbor",
+          "activity": "Meets smuggling contacts at the far pier bollards"
+        }
+      ],
+      "currentLocationId": "loc-harbor",
+      "currentLocationName": "Azure Pier Harbor",
+      "position": [
+        22.84,
+        0,
+        6.5
+      ],
+      "currentAction": "Negotiates private cargo rates with incoming captains",
+      "mood": "wary",
+      "moodIntensity": 6,
+      "traitScores": {
+        "empathy": 30,
+        "ambition": 94,
+        "caution": 76,
+        "curiosity": 70,
+        "volatility": 45
+      },
+      "badges": [
+        "Harbor Broker",
+        "Ledger Baron"
+      ],
+      "quirks": [
+        "Turns a silver coin across his knuckles when negotiating"
+      ],
+      "initialMemories": [
+        "Sylphie refused my generous midnight courier contract.",
+        "Lyra’s patrol swept the pier thirty minutes earlier than usual."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-draven-1",
+          "summary": "Sylphie refused my generous midnight courier contract.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-draven-2",
+          "summary": "Lyra’s patrol swept the pier thirty minutes earlier than usual.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    },
+    {
+      "id": "cit-zaric",
+      "name": "Zaric Stormborn",
+      "age": 23,
+      "species": "human",
+      "job": "Lightning Arbiter & Wanderer",
+      "workplace": "Solar Plaza Fountain",
+      "home": "Shrine Guest Loft",
+      "money": 362,
+      "accentColor": "#a855f7",
+      "secondaryColor": "#f59e0b",
+      "personalityTraits": [
+        "grounded",
+        "protective",
+        "reflective"
+      ],
+      "flaw": "carries everyone else’s storm on his shoulders before speaking up",
+      "coreValues": [
+        "faith, family loyalty, and keeping lightning disciplined"
+      ],
+      "fears": [
+        "rift chaos hurting innocent streets like Mercy Row"
+      ],
+      "speechStyle": "quiet gravity, honest cadence, crisp rhythmic lines when locked in",
+      "voice": {
+        "pitch": 0.94,
+        "speed": 0.98,
+        "warmth": "calm-electric"
+      },
+      "goals": {
+        "daily": "Walk the district pulse, listen to townsfolk, and guard the rift wards",
+        "yearly": "Unite human, werewolf, vampire, dragon, and mech factions before the storm season",
+        "lifeDream": "Build a world where lightning learns to stay without burning home down"
+      },
+      "secrets": [
+        "Carries Ferrothyn’s conductive iron rod tuned to the Shrine of Echoes."
+      ],
+      "needs": {
+        "hunger": 35,
+        "energy": 76,
+        "moneyStress": 25,
+        "loneliness": 36,
+        "safety": 88,
+        "purpose": 96,
+        "romance": 40
+      },
+      "relationships": [
+        {
+          "targetId": "cit-iggy",
+          "targetName": "Ignatius Pyroclaw",
+          "relation": "forge ally",
+          "trust": 82,
+          "history": "Shares conductive forge lore."
+        },
+        {
+          "targetId": "cit-vespera",
+          "targetName": "Vespera Mist",
+          "relation": "sky-storm confidante",
+          "trust": 77,
+          "history": "Tracks atmospheric rift pressure together."
+        }
+      ],
+      "routine": [
+        {
+          "phase": "dawn_wake",
+          "hours": [
+            5,
+            8
+          ],
+          "landmarkId": "loc-shrine",
+          "activity": "Meditates beneath the sakura gate grounding storm energy"
+        },
+        {
+          "phase": "morning_work",
+          "hours": [
+            8,
+            12
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Mediates guild disputes and checks plaza wards"
+        },
+        {
+          "phase": "midday_market",
+          "hours": [
+            12,
+            17
+          ],
+          "landmarkId": "loc-forge",
+          "activity": "Tests conductive alloy rods with Iggy at the ironworks"
+        },
+        {
+          "phase": "evening_social",
+          "hours": [
+            17,
+            22
+          ],
+          "landmarkId": "loc-plaza",
+          "activity": "Walks the lantern square listening to citizens"
+        },
+        {
+          "phase": "night_rest",
+          "hours": [
+            22,
+            5
+          ],
+          "landmarkId": "loc-shrine",
+          "activity": "Rests on the quiet terrace overlooking the city"
+        }
+      ],
+      "currentLocationId": "loc-plaza",
+      "currentLocationName": "Solar Plaza Fountain",
+      "position": [
+        -2.82,
+        0,
+        -3.38
+      ],
+      "currentAction": "Mediates guild disputes and checks plaza wards",
+      "mood": "happy",
+      "moodIntensity": 5,
+      "traitScores": {
+        "empathy": 86,
+        "ambition": 72,
+        "caution": 64,
+        "curiosity": 80,
+        "volatility": 28
+      },
+      "badges": [
+        "Storm Keeper",
+        "Crossroads Mediator"
+      ],
+      "quirks": [
+        "Pauses to watch lantern sparks whenever a storm approaches"
+      ],
+      "initialMemories": [
+        "The townsfolk are uneasy about Draven’s harbor fuel squeeze.",
+        "Ra-Sekhem’s distant thunder echoed faintly over the shrine last night."
+      ],
+      "memories": [
+        {
+          "id": "mem-cit-zaric-1",
+          "summary": "The townsfolk are uneasy about Draven’s harbor fuel squeeze.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 7,
+          "emotionalTone": "determined",
+          "recallFrequency": 1,
+          "source": "tick"
+        },
+        {
+          "id": "mem-cit-zaric-2",
+          "summary": "Ra-Sekhem’s distant thunder echoed faintly over the shrine last night.",
+          "timestampWorld": "Day 1, 06:00",
+          "createdAt": "2026-12-01T12:05:39.872Z",
+          "importance": 6,
+          "emotionalTone": "grounded",
+          "recallFrequency": 1,
+          "source": "tick"
+        }
+      ],
+      "lastDialogue": "Keep your eyes on the skyline — things move fast in Aurelia.",
+      "lastInnerThought": "Another hour in the city. Stay sharp and watch the rent.",
+      "toneOfVoice": "steady"
+    }
+  ],
+  "structures": [
+    {
+      "id": "loc-plaza",
+      "name": "Solar Plaza Fountain",
+      "kind": "plaza",
+      "zone": "Central Square",
+      "summary": "Sun-lit stone fountain and guild notice pillar where citizens gather and trade rumors.",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "primaryColor": "#e7dec8",
+      "accentColor": "#f59e0b",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-forge",
+      "name": "Ferrothyn Ironworks",
+      "kind": "forge",
+      "zone": "Artisan Quarter",
+      "summary": "Steam-and-ember smithy crafting conductive storm rods and mech plating.",
+      "position": [
+        -16,
+        0,
+        -10
+      ],
+      "rotationY": 0.45,
+      "scale": 1,
+      "primaryColor": "#475569",
+      "accentColor": "#f97316",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-apothecary",
+      "name": "Emberwick Apothecary",
+      "kind": "apothecary",
+      "zone": "Lantern Row",
+      "summary": "Steep-roofed witch cottage steeped in moon-petal tinctures and glowing herb jars.",
+      "position": [
+        -15,
+        0,
+        12
+      ],
+      "rotationY": 1.1,
+      "scale": 1,
+      "primaryColor": "#6d28d9",
+      "accentColor": "#34d399",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-hangar",
+      "name": "Skyharbor Mech Hangar",
+      "kind": "hangar",
+      "zone": "West Airfield",
+      "summary": "Steel-arched airship & mech maintenance bay humming with arc welders.",
+      "position": [
+        -26,
+        0,
+        1
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "primaryColor": "#334155",
+      "accentColor": "#38bdf8",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-harbor",
+      "name": "Azure Pier Harbor",
+      "kind": "harbor",
+      "zone": "East Coastline",
+      "summary": "Timber sea pier and lantern lighthouse overlooking spirit-lit coastal waters.",
+      "position": [
+        23,
+        0,
+        3
+      ],
+      "rotationY": -1.5707963267948966,
+      "scale": 1,
+      "primaryColor": "#92400e",
+      "accentColor": "#22d3ee",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-shrine",
+      "name": "Shrine of Echoes",
+      "kind": "shrine",
+      "zone": "North Terrace",
+      "summary": "Vermilion torii gate and ancient basalt shrine sheltered beneath sakura boughs.",
+      "position": [
+        2,
+        0,
+        -21
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "primaryColor": "#dc2626",
+      "accentColor": "#fbbf24",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-market",
+      "name": "Crossroads Market Row",
+      "kind": "market",
+      "zone": "Merchant Lane",
+      "summary": "Striped canvas stalls selling sourdough loaves, spice bundles, and mana cells.",
+      "position": [
+        12,
+        0,
+        -11
+      ],
+      "rotationY": -0.5,
+      "scale": 1,
+      "primaryColor": "#fef3c7",
+      "accentColor": "#ef4444",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "loc-watchtower",
+      "name": "Northgate Watchtower",
+      "kind": "watchtower",
+      "zone": "Outer Perimeter",
+      "summary": "Stone-and-steel sentry bastion scanning horizon rifts and guild patrols.",
+      "position": [
+        13,
+        0,
+        15
+      ],
+      "rotationY": -0.8,
+      "scale": 1,
+      "primaryColor": "#64748b",
+      "accentColor": "#f59e0b",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "veh-courier-car",
+      "name": "Aurelia Courier Runabout",
+      "kind": "car",
+      "zone": "Ring Road",
+      "summary": "Compact crimson-and-brass steam-electric courier car cruising the ring avenue.",
+      "position": [
+        0,
+        0,
+        9.5
+      ],
+      "rotationY": 0,
+      "scale": 1,
+      "primaryColor": "#e11d48",
+      "accentColor": "#fbbf24",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "veh-sky-skiff",
+      "name": "Zephyr Biplane Skiff",
+      "kind": "plane",
+      "zone": "Skyline",
+      "summary": "Lightweight azure reconnaissance biplane circling high above Aurelia Crossroads.",
+      "position": [
+        -8,
+        12,
+        -8
+      ],
+      "rotationY": 0.4,
+      "scale": 1,
+      "primaryColor": "#0284c7",
+      "accentColor": "#fef08a",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "veh-harbor-sloop",
+      "name": "Tideweaver Sloop",
+      "kind": "boat",
+      "zone": "East Coastline",
+      "summary": "White-sailed merchant sloop rocking gently beside Azure Pier.",
+      "position": [
+        31,
+        0,
+        -2
+      ],
+      "rotationY": 0.2,
+      "scale": 1,
+      "primaryColor": "#78350f",
+      "accentColor": "#f8fafc",
+      "createdBy": "seed",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt-1796126751080-fx48",
+      "worldHour": 9,
+      "worldTimeLabel": "Day 1, 09:00",
+      "tier": "daily",
+      "location": "Skyharbor Mech Hangar",
+      "who": [
+        "Sylphie Windweaver"
+      ],
+      "action": "blinks, her frustration melting into a bright, grateful grin as she hops down from the strut to pat his shoulder",
+      "dialogue": "You're a lifesaver, Vance. First run's to Northgate, then I'm grabbing us both hot sourdough on the way back—no arguing!",
+      "emotion": "grateful",
+      "toneOfVoice": "breezy, warm",
+      "createdAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "evt-1796126751080-bjbz",
+      "worldHour": 9,
+      "worldTimeLabel": "Day 1, 09:00",
+      "tier": "daily",
+      "location": "Skyharbor Mech Hangar",
+      "who": [
+        "Kaelen Vance"
+      ],
+      "action": "pauses, wiping grease from his knuckles with a rag, and glances toward a locked tool locker where he stashed two spare cells",
+      "dialogue": "Someone has to keep the birds in the air. Look... finish your pre-flight check. I've got a half-charged reserve cell in bay two you can borrow until your courier payout clears.",
+      "emotion": "loyal",
+      "toneOfVoice": "clipped, quiet",
+      "createdAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "evt-1796126751080-ku7y",
+      "worldHour": 9,
+      "worldTimeLabel": "Day 1, 09:00",
+      "tier": "daily",
+      "location": "Skyharbor Mech Hangar",
+      "who": [
+        "Sylphie Windweaver"
+      ],
+      "action": "crosses her arms, leaning against the Zephyr's wing strut, though her glare softens slightly as she watches his hands work",
+      "dialogue": "Hey, I only cut through the gorge when the dispatchers stack my timers! Besides, you're one to talk—working double shifts on two servos without even charging hazard pay.",
+      "emotion": "defensive",
+      "toneOfVoice": "fast, teasing despite her irritation",
+      "createdAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "evt-1796126751080-rint",
+      "worldHour": 9,
+      "worldTimeLabel": "Day 1, 09:00",
+      "tier": "daily",
+      "location": "Skyharbor Mech Hangar",
+      "who": [
+        "Kaelen Vance"
+      ],
+      "action": "doesn't look up from the courier servo he's calibrating, tightening a titanium bolt with a practiced flick of his wrench",
+      "dialogue": "She's running lean because you push the throttle past redline on every canyon run, Sylph. Harbor delays aren't helping, sure, but neither is burning through cells like firewood.",
+      "emotion": "stubborn",
+      "toneOfVoice": "gritty-warm, dry",
+      "createdAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "evt-1796126751080-p66a",
+      "worldHour": 9,
+      "worldTimeLabel": "Day 1, 09:00",
+      "tier": "daily",
+      "location": "Skyharbor Mech Hangar",
+      "who": [
+        "Sylphie Windweaver"
+      ],
+      "action": "slams a fuel-cell manifest onto the workbench beside Kaelen's servo assembly, gesturing toward the harbor cranes outside",
+      "dialogue": "Twenty-eight silver for a single cell! And Taro wanted six just for a half-loaf this morning. If the harbor guild keeps stalling shipments, I'll be flying on fumes and goodwill by Friday!",
+      "emotion": "frustrated",
+      "toneOfVoice": "spirited-bright, sharp with annoyance",
+      "createdAt": "2026-12-01T12:05:43.115Z"
+    },
+    {
+      "id": "evt-seed-1",
+      "worldHour": 8,
+      "worldTimeLabel": "Day 1, 08:00",
+      "tier": "daily",
+      "location": "Crossroads Market Row",
+      "who": [
+        "Taro Takahashi",
+        "Rexor Crest"
+      ],
+      "action": "Unloaded warm dawn flour crates and opened the morning bread line.",
+      "dialogue": "Fresh honey-crust loaves ready! Three silvers off for night-shift mechanics.",
+      "emotion": "cheerful",
+      "toneOfVoice": "bright-warm",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    },
+    {
+      "id": "evt-seed-2",
+      "worldHour": 8,
+      "worldTimeLabel": "Day 1, 08:00",
+      "tier": "social",
+      "location": "Skyharbor Mech Hangar",
+      "who": [
+        "Kaelen Vance",
+        "Sylphie Windweaver"
+      ],
+      "action": "Completed early morning biplane rudder tuning before air-mail launch.",
+      "dialogue": "She flies straight as an arrow today, Sylph. Don’t push the canyon draft.",
+      "emotion": "focused",
+      "toneOfVoice": "dry-warm",
+      "createdAt": "2026-12-01T12:05:39.872Z"
+    }
+  ],
+  "worldNews": [
+    "Zephyr Biplane Skiff cleared for morning air-mail departure toward Northgate.",
+    "Skyharbor Hangar mechanics and couriers report growing frustration over the 28-silver fuel cell price.",
+    "Crossroads Gazette: Harbor fuel delays nudged courier cell prices up 10%.",
+    "Watch Bulletin: Northgate Patrol reminds nocturnal guilds of the 22:00 curfew check.",
+    "Market Note: Taro’s Bakery & Emberwick Apothecary report steady morning supply."
+  ],
+  "recentEventSignatures": [],
+  "recordings": [],
+  "updatedAt": "2026-12-01T12:05:56.494Z"
+}

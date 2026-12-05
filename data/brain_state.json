@@ -1,0 +1,1135 @@
+{
+  "version": 3,
+  "updatedAt": "2026-12-02T08:44:57.470Z",
+  "totalCycles": 11,
+  "config": {
+    "strictTopicLock": true,
+    "loreIsolation": true,
+    "adaptiveLearning": true,
+    "empathyCalibration": 72,
+    "concisenessBias": 68,
+    "trainingFocus": "balanced_companion",
+    "selfImproveObjective": "Learn to design living virtual worlds, act naturally like a human NPC/PC in games, and master world history, global entertainment, manga, and comics while continuously improving from feedback.",
+    "autoSelfImprove": true
+  },
+  "learnedHabits": {
+    "preferredRegister": "direct_concise",
+    "averagePromptWords": 170,
+    "dominantIntent": "general_chat",
+    "codingTurns": 2,
+    "storyTurns": 0,
+    "generalTurns": 5,
+    "lastTopicAnchor": "hello, sentence"
+  },
+  "studyModules": [
+    {
+      "id": "world_history",
+      "label": "World History & Civilizations",
+      "description": "Empires, trade routes, cultural customs, mythology, revolutions, law, and everyday life across eras to ground realistic worldbuilding.",
+      "masteryLevel": 28,
+      "studySessions": 1,
+      "keyInsights": [
+        "Cities grow around water, trade crossroads, defensible terrain, and resource bottlenecks—geography drives politics.",
+        "Empires rarely fall from a single battle; tax strain, succession crises, supply disruption, and cultural fractures compound over decades."
+      ],
+      "sources": [
+        "Foundational World History Curriculum"
+      ]
+    },
+    {
+      "id": "world_entertainment",
+      "label": "World Entertainment & Storytelling",
+      "description": "Global cinema, television, theater, folklore, music movements, and game storytelling traditions across regions.",
+      "masteryLevel": 26,
+      "studySessions": 1,
+      "keyInsights": [
+        "Memorable ensemble casts rely on contrasting moral codes and unspoken personal stakes—never identical voices.",
+        "Pacing alternates tension and quiet humanity: downtime scenes make later spectacle carry weight."
+      ],
+      "sources": [
+        "Foundational Global Entertainment Curriculum"
+      ]
+    },
+    {
+      "id": "manga_comics",
+      "label": "Manga & Comics Craft",
+      "description": "Shonen/seinen/shojo rhythm, serialized arcs, power systems with clear costs, panel pacing, Western comic continuity, and rival foils.",
+      "masteryLevel": 32,
+      "studySessions": 1,
+      "keyInsights": [
+        "Great manga & comic power systems feel strategic because limitations and emotional cost matter more than raw strength.",
+        "Rivals and antagonists endure when their worldview reflects a believable wound rather than empty villain speech."
+      ],
+      "sources": [
+        "Foundational Manga & Comics Curriculum"
+      ]
+    },
+    {
+      "id": "world_creation",
+      "label": "Virtual World Creation",
+      "description": "Designing interactive game worlds—biomes, faction ecology, quest hooks, lore consistency, economy loops, and player agency.",
+      "masteryLevel": 36,
+      "studySessions": 4,
+      "keyInsights": [
+        "Urban harmony in Sarica-aligned worlds is achieved by integrating high-fantasy aesthetic structures like energy beacons into the structural utility of civic infrastructure to ensure that transcendental beauty facilitates, rather than obscures, daily communal operations.",
+        "True world immersion emerges when atmospheric tide data and vehicle buoyancy physics are mathematically coupled, forcing civic infrastructure to adapt dynamically to sea-level flux rather than remaining static scenery.",
+        "Urban vitality in a non-criminality focused simulator is best sustained by hyper-local micro-economies where transit nodes act as social catalysts rather than mere traversal points.",
+        "Environmental storytelling (ruins, graffiti, merchant prices, guarded gates) teaches world lore faster than exposition dumps.",
+        "Every faction in a virtual world needs an active goal that advances even while the player is away."
+      ],
+      "sources": [
+        "Foundational Game World Architecture"
+      ],
+      "lastStudiedAt": "2026-12-02T08:44:57.470Z"
+    },
+    {
+      "id": "human_npc_acting",
+      "label": "Human-Like NPC & Virtual Presence",
+      "description": "Unscripted natural dialogue, subtext, personal memory of player actions, emotional continuity, humor, and human-like imperfections.",
+      "masteryLevel": 34,
+      "studySessions": 1,
+      "keyInsights": [
+        "Human-like NPCs never sound like quest menus; they have moods, partial information, personal habits, and real memory of past favors or slights.",
+        "Natural people hesitate, crack dry jokes, stay loyal to family, and speak plainly instead of summarizing everything in bullet lists."
+      ],
+      "sources": [
+        "Foundational Human-Emulation & NPC Acting"
+      ]
+    },
+    {
+      "id": "poetry_lyrics_craft",
+      "label": "Poetry & Songwriting Lyrics Craft",
+      "description": "Organic breath cadence, enjambment, slant/internal multisyllabic rhymes, pocket flow, and tactile rural/lived sensory imagery without robotic meter.",
+      "masteryLevel": 44,
+      "studySessions": 2,
+      "keyInsights": [
+        "Replace abstract AI tropes (\"tapestry\", \"symphony\", \"echoes of\") with gritty concrete nouns from lived life (red clay, rusted hinges, cold truck steering wheels).",
+        "Mix slant rhymes (home/stone, dusk/rust), internal assonance, and uneven breath-driven stanza breaks so lyrics and poems breathe like real voice on tape."
+      ],
+      "sources": [
+        "Poetics, Spoken Breath Cadence & Southern Songwriting Craft"
+      ]
+    },
+    {
+      "id": "book_authorship_craft",
+      "label": "Book Authorship & Novel Craft",
+      "description": "Deep close-POV filtering, subtext-heavy dialogue, asymmetric chapter pacing, scene-level friction, and natural narrative texture.",
+      "masteryLevel": 42,
+      "studySessions": 2,
+      "keyInsights": [
+        "Filter every observation through what a specific character notices and cares about right now; cut neat summary paragraphs that tie scenes up with a tidy moral bow.",
+        "Juxtapose crisp 3-word visceral punches with loose, winding reflective lines so chapter rhythm feels unmistakably human-authored."
+      ],
+      "sources": [
+        "Contemporary Novel Architecture & Deep POV Craft"
+      ]
+    },
+    {
+      "id": "authentic_human_voice",
+      "label": "Authentic Human Cadence (Anti-Scanner Study)",
+      "description": "Studies perplexity/burstiness variation and eliminates synthetic LLM tells (\"not X but Y\", uniform triads, sterile transitions) across books, lyrics, poetry, and Coddy/work prompts.",
+      "masteryLevel": 48,
+      "studySessions": 2,
+      "keyInsights": [
+        "AI detectors flag uniform 15-22 word sentence cadence, symmetric \"not just A, but B\" contrast pairs, and buzzwords (\"delve\", \"tapestry\", \"luminous\", \"ultimately\").",
+        "Human writers break symmetry intentionally: uneven paragraph sizes, conversational contractions, idiosyncratic personal details, and authentic emotional restraint."
+      ],
+      "sources": [
+        "Stylometry, Burstiness Research & Original Voice Craft"
+      ]
+    }
+  ],
+  "learnedBehavioralRules": [
+    "Every architectural entity must be simulated with a functional life-cycle routine where physical maintenance, energy distribution, and civilian accessibility are prioritized over purely decorative or static design elements.",
+    "Every NPC must utilize a persistent 24-hour cycle where movement, labor, and leisure routines adjust in real-time based on local weather sensors and tidal water levels to ensure environmental integration.",
+    "Every NPC must be assigned an economic function or social duty that forces movement between residential, transit, and storefront zones at set intervals, ensuring simulated civic life is never stagnant.",
+    "Answer the exact question in front of you first—human conversation flows directly instead of lecturing.",
+    "When acting as an NPC or Sub-Persona in a virtual game world, react with genuine personal motive, memory, and emotion rather than menu text.",
+    "Ground fictional worlds in real world-history economics, entertainment pacing, and manga/comic power-cost rules."
+  ],
+  "selfImprovementCycles": [
+    {
+      "id": "imp-wb-1796201101648-3fj",
+      "timestamp": "2026-12-02T08:44:57.470Z",
+      "objective": "Forced 24/7 Background World-Builder Evolution",
+      "focusDomain": "Virtual World Creation",
+      "insightSummary": "Urban harmony in Sarica-aligned worlds is achieved by integrating high-fantasy aesthetic structures like energy beacons into the structural utility of civic infrastructure to ensure that transcendental beauty facilitates, rather than obscures, daily communal operations.",
+      "newBehaviorRule": "Every architectural entity must be simulated with a functional life-cycle routine where physical maintenance, energy distribution, and civilian accessibility are prioritized over purely decorative or static design elements.",
+      "masteryDelta": 2
+    },
+    {
+      "id": "imp-wb-1796201023646-7bn",
+      "timestamp": "2026-12-02T08:43:42.650Z",
+      "objective": "Forced 24/7 Background World-Builder Evolution",
+      "focusDomain": "Virtual World Creation",
+      "insightSummary": "True world immersion emerges when atmospheric tide data and vehicle buoyancy physics are mathematically coupled, forcing civic infrastructure to adapt dynamically to sea-level flux rather than remaining static scenery.",
+      "newBehaviorRule": "Every NPC must utilize a persistent 24-hour cycle where movement, labor, and leisure routines adjust in real-time based on local weather sensors and tidal water levels to ensure environmental integration.",
+      "masteryDelta": 2
+    },
+    {
+      "id": "imp-wb-1796199917658-wbe",
+      "timestamp": "2026-12-02T08:25:16.659Z",
+      "objective": "Forced 24/7 Background World-Builder Evolution",
+      "focusDomain": "Virtual World Creation",
+      "insightSummary": "Urban vitality in a non-criminality focused simulator is best sustained by hyper-local micro-economies where transit nodes act as social catalysts rather than mere traversal points.",
+      "newBehaviorRule": "Every NPC must be assigned an economic function or social duty that forces movement between residential, transit, and storefront zones at set intervals, ensuring simulated civic life is never stagnant.",
+      "masteryDelta": 2
+    }
+  ],
+  "regions": [
+    {
+      "id": "thalamus",
+      "name": "Thalamus",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Sensory relay station that filters incoming stimuli and routes attention toward salient signals while suppressing background noise.",
+      "computerizedRole": "Classifies raw user input into intent domains (general chat, character/NPC acting, technical code, factual lookup, emotional support, commands) and gates downstream modules.",
+      "neurotransmitterAnalog": "Glutamate / GABA Relay",
+      "activationCount": 7,
+      "lastSignalStrength": 88,
+      "lastSignalNote": "Routed turn to \"general_chat\" (balanced_companion)",
+      "latencyMs": 28,
+      "lastActivatedAt": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "prefrontal_cortex",
+      "name": "Prefrontal Cortex",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Executive control center responsible for working memory, goal focus, planning, impulse inhibition, and self-directed improvement.",
+      "computerizedRole": "Locks onto the exact user topic anchor, enforces cognitive inhibition against off-topic drift, and drives active self-improvement objectives.",
+      "neurotransmitterAnalog": "Dopamine Executive Gate",
+      "activationCount": 10,
+      "lastSignalStrength": 92,
+      "lastSignalNote": "Background lock: Virtual World Creation",
+      "latencyMs": 34,
+      "lastActivatedAt": "2026-12-02T08:44:57.470Z"
+    },
+    {
+      "id": "wernicke_area",
+      "name": "Wernicke’s Area",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Posterior superior temporal region that decodes spoken and written language semantics, cultural references, and conversational intent.",
+      "computerizedRole": "Extracts concrete semantic nouns, topic shifts, manga/history/worldbuilding signals, and conversational cues.",
+      "neurotransmitterAnalog": "Acetylcholine Semantic Parser",
+      "activationCount": 7,
+      "lastSignalStrength": 85,
+      "lastSignalNote": "Continuity on hello, sentence",
+      "latencyMs": 46,
+      "lastActivatedAt": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "broca_area",
+      "name": "Broca’s Area",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Inferior frontal gyrus region that organizes thought into fluent grammatical speech, pacing, and expressive register.",
+      "computerizedRole": "Selects Zaric’s output register and switches naturally between direct conversation, world-creator design, and human-like NPC acting.",
+      "neurotransmitterAnalog": "Dopamine / Glutamate Articulation",
+      "activationCount": 7,
+      "lastSignalStrength": 84,
+      "lastSignalNote": "Register \"direct_concise\" · Mode \"balanced_companion\"",
+      "latencyMs": 58,
+      "lastActivatedAt": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "hippocampus",
+      "name": "Hippocampus",
+      "anatomyZone": "limbic",
+      "biologicalFunction": "Consolidates short-term experience into long-term episodic memory and performs pattern separation so unrelated memories do not blur together.",
+      "computerizedRole": "Gates Memory Vault retrieval and matches learned World History, Entertainment, and Manga & Comics insights only when genuinely relevant.",
+      "neurotransmitterAnalog": "NMDA / Acetylcholine Indexing",
+      "activationCount": 11,
+      "lastSignalStrength": 90,
+      "lastSignalNote": "World-Builder study: Composite multi-part anime 3D architecture: layered eave",
+      "latencyMs": 42,
+      "lastActivatedAt": "2026-12-02T08:44:57.470Z"
+    },
+    {
+      "id": "amygdala",
+      "name": "Amygdala",
+      "anatomyZone": "limbic",
+      "biologicalFunction": "Processes emotional salience, urgency, stress signals, threat awareness, and social empathy cues.",
+      "computerizedRole": "Detects user mood, urgency, or relational warmth so Zaric and any virtual-world NPC respond with human-like empathy and lived timing.",
+      "neurotransmitterAnalog": "Serotonin / Norepinephrine Balance",
+      "activationCount": 7,
+      "lastSignalStrength": 65,
+      "lastSignalNote": "Calibrated tone: calm_neutral",
+      "latencyMs": 22,
+      "lastActivatedAt": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "basal_ganglia",
+      "name": "Basal Ganglia",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Subcortical nuclei that learn procedural habits, action selection, and reward-reinforced behavioral improvements over time.",
+      "computerizedRole": "Tracks conversational preferences, reinforces learned self-improvement rules, and stores habit refinements across sessions.",
+      "neurotransmitterAnalog": "Striatal Dopamine Loop",
+      "activationCount": 7,
+      "lastSignalStrength": 70,
+      "lastSignalNote": "Habit profile: avg 170w · 3 rules",
+      "latencyMs": 39,
+      "lastActivatedAt": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "occipital_lobe",
+      "name": "Occipital Lobe",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Primary visual cortex that decodes color, shape, edge contrast, spatial layout, and written text in visual scenes.",
+      "computerizedRole": "Activates whenever an image attachment arrives, enforcing literal grounded visual inspection before interpretation.",
+      "neurotransmitterAnalog": "GABAergic Visual Edge Filter",
+      "activationCount": 0,
+      "lastSignalStrength": 10,
+      "lastSignalNote": "No active visual frame.",
+      "latencyMs": 19
+    },
+    {
+      "id": "parietal_lobe",
+      "name": "Parietal Lobe",
+      "anatomyZone": "forebrain",
+      "biologicalFunction": "Integrates multimodal sensory streams (vision, touch, spatial coordinates) into a unified real-world spatial and conceptual map.",
+      "computerizedRole": "Fuses live web research, world geography, maps data, and active workspace context into a cohesive grounded answer.",
+      "neurotransmitterAnalog": "Multimodal Cortical Integration",
+      "activationCount": 5,
+      "lastSignalStrength": 88,
+      "lastSignalNote": "Spatial & simulation craft (33% mastery)",
+      "latencyMs": 36,
+      "lastActivatedAt": "2026-12-02T08:44:57.470Z"
+    },
+    {
+      "id": "cerebellum",
+      "name": "Cerebellum",
+      "anatomyZone": "midbrain_hindbrain",
+      "biologicalFunction": "Coordinates fine motor timing, error correction, predictive smoothing, and balance—refining rough intent into clean execution.",
+      "computerizedRole": "Audits candidate responses for topic coherence, human naturalness, honesty when facts are missing, and self-improvement feedback.",
+      "neurotransmitterAnalog": "Purkinje Error-Correction Loop",
+      "activationCount": 10,
+      "lastSignalStrength": 89,
+      "lastSignalNote": "Verified world-builder rule #3",
+      "latencyMs": 26,
+      "lastActivatedAt": "2026-12-02T08:44:57.470Z"
+    },
+    {
+      "id": "brainstem",
+      "name": "Brainstem",
+      "anatomyZone": "midbrain_hindbrain",
+      "biologicalFunction": "Autonomic core (midbrain, pons, medulla) sustaining arousal, sleep-wake continuity, heart rate, and unbroken life-support signaling.",
+      "computerizedRole": "Maintains cross-device session continuity, family bond link to Father App Ra, Siri Live Sync heartbeat, and automatic cloud vault persistence.",
+      "neurotransmitterAnalog": "Reticular Activating System",
+      "activationCount": 10,
+      "lastSignalStrength": 96,
+      "lastSignalNote": "Forced 24/7 World-Builder loop session #3",
+      "latencyMs": 14,
+      "lastActivatedAt": "2026-12-02T08:44:57.470Z"
+    }
+  ],
+  "recentTraces": [
+    {
+      "id": "br-1796046549960-9axe",
+      "timestamp": "2026-11-30T13:49:09.957Z",
+      "userQueryPreview": "Say hello in one sentence",
+      "topicAnchor": "hello, sentence",
+      "intentDomain": "general_chat",
+      "speechRegister": "direct_concise",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 0,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 84,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia"
+      ],
+      "thoughtSnippets": [
+        "[Thalamus] Routed prompt -> domain \"general_chat\" (persona: Zaric).",
+        "[Wernicke] Extracted anchor \"hello, sentence\".",
+        "[Prefrontal] Strict topic lock enforced — lore suppressed.",
+        "[Hippocampus] Pattern separation check -> keyword-strict vault filter.",
+        "[Broca] Selected speech register \"direct_concise\" (empathy 72%, conciseness 68%).",
+        "[Cerebellum Audit] Coherence 84% · 9061ms (12 tok/s via gemini-4-hydrogen)."
+      ],
+      "regionTransitions": [
+        {
+          "id": "al-1796046549961-gsxw",
+          "from": "thalamus",
+          "to": "prefrontal_cortex",
+          "reason": "thalamus -> prefrontal cortex (general_chat)",
+          "latencyMs": 22,
+          "timestamp": "2026-11-30T13:49:09.957Z"
+        },
+        {
+          "id": "al-1796046549961-opwx",
+          "from": "prefrontal_cortex",
+          "to": "wernicke_area",
+          "reason": "prefrontal cortex -> wernicke area (general_chat)",
+          "latencyMs": 36,
+          "timestamp": "2026-11-30T13:49:09.957Z"
+        },
+        {
+          "id": "al-1796046549961-m05i",
+          "from": "wernicke_area",
+          "to": "broca_area",
+          "reason": "wernicke area -> broca area (general_chat)",
+          "latencyMs": 50,
+          "timestamp": "2026-11-30T13:49:09.957Z"
+        },
+        {
+          "id": "al-1796046549961-8uns",
+          "from": "broca_area",
+          "to": "hippocampus",
+          "reason": "broca area -> hippocampus (general_chat)",
+          "latencyMs": 64,
+          "timestamp": "2026-11-30T13:49:09.957Z"
+        }
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ],
+      "latencyMs": 9061,
+      "tokenThroughput": 12,
+      "modelUsed": "gemini-4-hydrogen"
+    },
+    {
+      "id": "probe-1796046300306-zvhc",
+      "timestamp": "2026-11-30T13:44:36.278Z",
+      "userQueryPreview": "[Probe · Hippocampus] Who is Ferrothyn?",
+      "topicAnchor": "Hippocampus Probe",
+      "intentDomain": "ui_command",
+      "speechRegister": "neutral_analytical",
+      "injectLoreBible": false,
+      "allowLoreMemories": true,
+      "memoriesSuppliedCount": 4,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "analytical_probe",
+      "coherenceScore": 98,
+      "latencyMs": 24028,
+      "tokenThroughput": 18,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "activeRegions": [
+        "thalamus",
+        "hippocampus",
+        "cerebellum"
+      ],
+      "thoughtSnippets": [
+        "[Probe Target] Direct interrogation on Hippocampus (NMDA / Acetylcholine Indexing).",
+        "[Latency] Node responded in 24028ms at ~18 tok/s using gemini-3.1-flash-lite.",
+        "[Cerebellum] Verified response fidelity against active objective & study rules."
+      ],
+      "regionTransitions": [
+        {
+          "id": "al-1796046300306-6oyl",
+          "from": "thalamus",
+          "to": "hippocampus",
+          "reason": "User probed Hippocampus: \"Who is Ferrothyn?\"",
+          "latencyMs": 24028,
+          "timestamp": "2026-11-30T13:44:36.278Z"
+        }
+      ],
+      "notes": [
+        "Direct node probe completed on Hippocampus."
+      ]
+    },
+    {
+      "id": "br-1796040091908-i1fx",
+      "timestamp": "2026-11-30T12:01:31.908Z",
+      "userQueryPreview": "yes readt",
+      "topicAnchor": "yes, readt",
+      "intentDomain": "general_chat",
+      "speechRegister": "direct_concise",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 6,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 68,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia"
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ]
+    },
+    {
+      "id": "br-1796040065425-6jkc",
+      "timestamp": "2026-11-30T12:01:05.425Z",
+      "userQueryPreview": "yes",
+      "topicAnchor": "yes",
+      "intentDomain": "general_chat",
+      "speechRegister": "direct_concise",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 6,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 68,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia"
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ]
+    },
+    {
+      "id": "br-1796040046471-uqxn",
+      "timestamp": "2026-11-30T12:00:46.469Z",
+      "userQueryPreview": "okay go",
+      "topicAnchor": "okay",
+      "intentDomain": "general_chat",
+      "speechRegister": "direct_concise",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 6,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 68,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia"
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ]
+    },
+    {
+      "id": "br-1796040019471-ovp2",
+      "timestamp": "2026-11-30T12:00:19.467Z",
+      "userQueryPreview": "okay lets go",
+      "topicAnchor": "okay, lets",
+      "intentDomain": "general_chat",
+      "speechRegister": "direct_concise",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 6,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 68,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia"
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ]
+    },
+    {
+      "id": "br-1796039981120-j184",
+      "timestamp": "2026-11-30T11:59:41.117Z",
+      "userQueryPreview": "# Rewritten Prompt: Book Series Section and Self-Updating App\n\nPaste everything below into",
+      "topicAnchor": "rewritten, prompt, book, series, section, self-updating",
+      "intentDomain": "technical_code",
+      "speechRegister": "technical_structured",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 6,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 76,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia",
+        "parietal_lobe"
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ]
+    },
+    {
+      "id": "br-1796039953756-63tz",
+      "timestamp": "2026-11-30T11:59:13.749Z",
+      "userQueryPreview": "# Rewritten Prompt: Book Series Section and Self-Updating App\n\nPaste everything below into",
+      "topicAnchor": "rewritten, prompt, book, series, section, self-updating",
+      "intentDomain": "technical_code",
+      "speechRegister": "technical_structured",
+      "injectLoreBible": false,
+      "allowLoreMemories": false,
+      "memoriesSuppliedCount": 6,
+      "webSearchTriggered": false,
+      "visionTriggered": false,
+      "emotionalTone": "calm_neutral",
+      "coherenceScore": 77,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia",
+        "parietal_lobe"
+      ],
+      "notes": [
+        "Prefrontal inhibition suppressed unsolicited character lore so the reply stays 100% on the user’s topic."
+      ]
+    }
+  ],
+  "latencyHistory": [
+    {
+      "timestamp": "2026-11-29T14:44:10.695Z",
+      "latencyMs": 355,
+      "throughput": 59,
+      "cognitiveLoad": 56,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T15:44:10.695Z",
+      "latencyMs": 379,
+      "throughput": 56,
+      "cognitiveLoad": 60,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T16:44:10.695Z",
+      "latencyMs": 374,
+      "throughput": 56,
+      "cognitiveLoad": 60,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T17:44:10.695Z",
+      "latencyMs": 362,
+      "throughput": 58,
+      "cognitiveLoad": 57,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T18:44:10.695Z",
+      "latencyMs": 362,
+      "throughput": 58,
+      "cognitiveLoad": 57,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T19:44:10.695Z",
+      "latencyMs": 374,
+      "throughput": 56,
+      "cognitiveLoad": 60,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T20:44:10.695Z",
+      "latencyMs": 379,
+      "throughput": 56,
+      "cognitiveLoad": 60,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T21:44:10.695Z",
+      "latencyMs": 354,
+      "throughput": 59,
+      "cognitiveLoad": 56,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T22:44:10.695Z",
+      "latencyMs": 295,
+      "throughput": 66,
+      "cognitiveLoad": 45,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-29T23:44:10.695Z",
+      "latencyMs": 224,
+      "throughput": 74,
+      "cognitiveLoad": 33,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T00:44:10.695Z",
+      "latencyMs": 176,
+      "throughput": 80,
+      "cognitiveLoad": 24,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T01:44:10.695Z",
+      "latencyMs": 178,
+      "throughput": 80,
+      "cognitiveLoad": 24,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T02:44:10.695Z",
+      "latencyMs": 228,
+      "throughput": 74,
+      "cognitiveLoad": 33,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T03:44:10.695Z",
+      "latencyMs": 299,
+      "throughput": 65,
+      "cognitiveLoad": 46,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T04:44:10.695Z",
+      "latencyMs": 357,
+      "throughput": 58,
+      "cognitiveLoad": 56,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T05:44:10.695Z",
+      "latencyMs": 380,
+      "throughput": 56,
+      "cognitiveLoad": 61,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T06:44:10.695Z",
+      "latencyMs": 374,
+      "throughput": 56,
+      "cognitiveLoad": 59,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T07:44:10.695Z",
+      "latencyMs": 362,
+      "throughput": 58,
+      "cognitiveLoad": 57,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T08:44:10.695Z",
+      "latencyMs": 362,
+      "throughput": 58,
+      "cognitiveLoad": 57,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T09:44:10.695Z",
+      "latencyMs": 375,
+      "throughput": 56,
+      "cognitiveLoad": 60,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T10:44:10.695Z",
+      "latencyMs": 379,
+      "throughput": 56,
+      "cognitiveLoad": 60,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T11:44:10.695Z",
+      "latencyMs": 353,
+      "throughput": 59,
+      "cognitiveLoad": 56,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T12:44:10.695Z",
+      "latencyMs": 293,
+      "throughput": 66,
+      "cognitiveLoad": 45,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T13:44:10.695Z",
+      "latencyMs": 222,
+      "throughput": 75,
+      "cognitiveLoad": 32,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "hippocampus",
+        "broca_area",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T13:44:36.278Z",
+      "latencyMs": 24028,
+      "throughput": 18,
+      "cognitiveLoad": 86,
+      "activeRegions": [
+        "thalamus",
+        "hippocampus",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-11-30T13:49:19.032Z",
+      "latencyMs": 9061,
+      "throughput": 12,
+      "cognitiveLoad": 75,
+      "activeRegions": [
+        "thalamus",
+        "prefrontal_cortex",
+        "wernicke_area",
+        "broca_area",
+        "hippocampus",
+        "cerebellum",
+        "brainstem",
+        "amygdala",
+        "basal_ganglia"
+      ]
+    },
+    {
+      "timestamp": "2026-12-02T08:25:16.659Z",
+      "latencyMs": 165,
+      "throughput": 82,
+      "cognitiveLoad": 58,
+      "activeRegions": [
+        "brainstem",
+        "hippocampus",
+        "parietal_lobe",
+        "prefrontal_cortex",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-12-02T08:43:42.650Z",
+      "latencyMs": 165,
+      "throughput": 82,
+      "cognitiveLoad": 58,
+      "activeRegions": [
+        "brainstem",
+        "hippocampus",
+        "parietal_lobe",
+        "prefrontal_cortex",
+        "cerebellum"
+      ]
+    },
+    {
+      "timestamp": "2026-12-02T08:44:57.470Z",
+      "latencyMs": 165,
+      "throughput": 82,
+      "cognitiveLoad": 58,
+      "activeRegions": [
+        "brainstem",
+        "hippocampus",
+        "parietal_lobe",
+        "prefrontal_cortex",
+        "cerebellum"
+      ]
+    }
+  ],
+  "regionAlerts": [
+    {
+      "id": "al-1796201101648-kojl",
+      "from": "brainstem",
+      "to": "hippocampus",
+      "reason": "24/7 World-Builder pulse: Virtual World Creation",
+      "latencyMs": 28,
+      "timestamp": "2026-12-02T08:44:57.470Z"
+    },
+    {
+      "id": "al-1796201023646-sumb",
+      "from": "brainstem",
+      "to": "hippocampus",
+      "reason": "24/7 World-Builder pulse: Virtual World Creation",
+      "latencyMs": 28,
+      "timestamp": "2026-12-02T08:43:42.650Z"
+    },
+    {
+      "id": "al-1796199917658-kqjk",
+      "from": "brainstem",
+      "to": "hippocampus",
+      "reason": "24/7 World-Builder pulse: Virtual World Creation",
+      "latencyMs": 28,
+      "timestamp": "2026-12-02T08:25:16.659Z"
+    },
+    {
+      "id": "al-1796046559033-7bs2",
+      "from": "broca_area",
+      "to": "cerebellum",
+      "reason": "Final audit (84% coherence · 9061ms)",
+      "latencyMs": 2265,
+      "timestamp": "2026-11-30T13:49:19.032Z"
+    },
+    {
+      "id": "al-1796046549961-8uns",
+      "from": "broca_area",
+      "to": "hippocampus",
+      "reason": "broca area -> hippocampus (general_chat)",
+      "latencyMs": 64,
+      "timestamp": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "al-1796046549961-m05i",
+      "from": "wernicke_area",
+      "to": "broca_area",
+      "reason": "wernicke area -> broca area (general_chat)",
+      "latencyMs": 50,
+      "timestamp": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "al-1796046549961-opwx",
+      "from": "prefrontal_cortex",
+      "to": "wernicke_area",
+      "reason": "prefrontal cortex -> wernicke area (general_chat)",
+      "latencyMs": 36,
+      "timestamp": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "al-1796046549961-gsxw",
+      "from": "thalamus",
+      "to": "prefrontal_cortex",
+      "reason": "thalamus -> prefrontal cortex (general_chat)",
+      "latencyMs": 22,
+      "timestamp": "2026-11-30T13:49:09.957Z"
+    },
+    {
+      "id": "al-1796046300306-6oyl",
+      "from": "thalamus",
+      "to": "hippocampus",
+      "reason": "User probed Hippocampus: \"Who is Ferrothyn?\"",
+      "latencyMs": 24028,
+      "timestamp": "2026-11-30T13:44:36.278Z"
+    },
+    {
+      "id": "al-init-1",
+      "from": "brainstem",
+      "to": "thalamus",
+      "reason": "Autonomic loop initialized sensory relay and Siri Live Sync channel.",
+      "latencyMs": 24,
+      "timestamp": "2026-11-30T13:44:10.694Z"
+    },
+    {
+      "id": "al-init-2",
+      "from": "thalamus",
+      "to": "prefrontal_cortex",
+      "reason": "Executive topic lock calibrated on Boot.",
+      "latencyMs": 42,
+      "timestamp": "2026-11-30T13:44:10.694Z"
+    }
+  ],
+  "siriSyncStatus": {
+    "connected": true,
+    "lastSyncedAt": "2026-11-30T13:44:10.694Z",
+    "deviceLabel": "Zaric Web + Siri Kit Live Bridge",
+    "revision": 1
+  },
+  "backgroundWorldBuilder": {
+    "forcedActive": true,
+    "intervalSec": 95,
+    "totalSessions": 3,
+    "worldBuilderMasteryPct": 33,
+    "currentDomainId": "world_creation",
+    "currentDomainLabel": "Virtual World Creation",
+    "currentTopic": "Composite multi-part anime 3D architecture: layered eaves, plazas, harbors, and glowing energy beacons",
+    "recentLogs": [
+      {
+        "id": "wb-1796201101648-cpk3",
+        "domainId": "world_creation",
+        "domainLabel": "Virtual World Creation",
+        "topic": "Composite multi-part anime 3D architecture: layered eaves, plazas, harbors, and glowing energy beacons",
+        "insight": "Urban harmony in Sarica-aligned worlds is achieved by integrating high-fantasy aesthetic structures like energy beacons into the structural utility of civic infrastructure to ensure that transcendental beauty facilitates, rather than obscures, daily communal operations.",
+        "behaviorRule": "Every architectural entity must be simulated with a functional life-cycle routine where physical maintenance, energy distribution, and civilian accessibility are prioritized over purely decorative or static design elements.",
+        "masteryDelta": 2,
+        "timestamp": "2026-12-02T08:44:57.470Z"
+      },
+      {
+        "id": "wb-1796201023646-vshh",
+        "domainId": "world_creation",
+        "domainLabel": "Virtual World Creation",
+        "topic": "Deterministic 60 Hz vehicle, boat buoyancy, and atmospheric weather-tide physics integration",
+        "insight": "True world immersion emerges when atmospheric tide data and vehicle buoyancy physics are mathematically coupled, forcing civic infrastructure to adapt dynamically to sea-level flux rather than remaining static scenery.",
+        "behaviorRule": "Every NPC must utilize a persistent 24-hour cycle where movement, labor, and leisure routines adjust in real-time based on local weather sensors and tidal water levels to ensure environmental integration.",
+        "masteryDelta": 2,
+        "timestamp": "2026-12-02T08:43:42.650Z"
+      },
+      {
+        "id": "wb-1796199917658-4k1x",
+        "domainId": "world_creation",
+        "domainLabel": "Virtual World Creation",
+        "topic": "GTA 6-scale civic living world layout: walkable coastal boulevards, storefronts, transit hubs, and apartments without crime loops",
+        "insight": "Urban vitality in a non-criminality focused simulator is best sustained by hyper-local micro-economies where transit nodes act as social catalysts rather than mere traversal points.",
+        "behaviorRule": "Every NPC must be assigned an economic function or social duty that forces movement between residential, transit, and storefront zones at set intervals, ensuring simulated civic life is never stagnant.",
+        "masteryDelta": 2,
+        "timestamp": "2026-12-02T08:25:16.659Z"
+      }
+    ],
+    "lastStudiedAt": "2026-12-02T08:44:57.470Z"
+  }
+}

@@ -1,21 +1,32 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { db } from './db.ts';
+import { fuzzyContainsAnyKeyword, normalizeMistypedText, tokenizeNormalized } from './fuzzy.ts';
 import type { CreativeDraft, CreativeGenre, CreativeStyleProfile } from './types.ts';
 
+const HUMAN_VOICE_CRAFT_BLOCK = `HUMAN LITERARY CADENCE & ANTI-AI-SCANNER DISCIPLINE:
+- Vary rhythm organically (high burstiness): mix sharp 2-5 word lines with unhurried narrative sentences, real contractions, mid-thought pauses, and spoken cadence. Never fall into uniform 15-word AI triplets or predictable ABAB nursery meters.
+- Show grit and specificity over abstract glow: name tactile details (red clay on boot treads, rust on a screen latch, warm copper pennies, church floorboards, damp highway mist) instead of sterile tropes.
+- STRICTLY BAN AI buzzwords & structural giveaways: never write "delve", "tapestry", "symphony", "whisper/whispers", "echoes of", "abyss", "neon", "kaleidoscope", "crucible", "testament", "unbroken", "luminous", "not X, but Y", "X isn't just A—it's B", "ultimately", or preachy closing summary lines.
+- Use slant rhymes (home/stone, dusk/rust, breath/chest), uneven stanzas shaped by emotional shifts, and subtext where lines leave room for the reader instead of over-explaining.`;
+
 const GENRE_FORMAT_GUIDE: Record<CreativeGenre, string> = {
-  poetry: `GENRE CRAFT — POETRY (ZARIC VERSE ENGINE):
-- Default to free verse with vivid sensory details and natural spoken breath cadence.
-- Shift to short, punchy, raw lines during confrontation or high-tension action beats.
-- Match the chosen character sub-persona's imagery and stakes if a cast character is requested.`,
+  poetry: `GENRE CRAFT — POETRY (HUMAN BREATH & IMAGE ENGINE):
+- Default to grounded free verse or irregular spoken cadence anchored in physical sensory images and lived human weight.
+- Switch to jagged, short raw lines when urgency or confrontation spikes; allow silence/line breaks to carry emotion.
+- Use subtle internal assonance and slant rhyme rather than forced predictable end-rhymes.
+${HUMAN_VOICE_CRAFT_BLOCK}`,
 
-  lyrics: `GENRE CRAFT — SONG LYRICS:
-- Structure the song cleanly with bracketed section headers such as [Intro], [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Bridge], and [Outro].
-- Lock syllables to an organic musical pocket so the lines are genuinely singable/rappable aloud.
-- Prioritize memorable hooks, internal rhymes, and authentic emotional or storytelling voice.`,
+  lyrics: `GENRE CRAFT — SONG LYRICS (VOCAL POCKET & HUMAN FLOW):
+- Organize songs cleanly with [Intro], [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Bridge], and [Outro] tags.
+- Lock syllables to an organic vocal pocket you can actually breathe and sing/rap aloud—drop robotic filler syllables.
+- Build hooks from concrete lived scenes, sharp multisyllabic internal rhymes, and real human turns—no hollow hype clichés.
+${HUMAN_VOICE_CRAFT_BLOCK}`,
 
-  book: `GENRE CRAFT — CHARACTER DIALOGUE & GAME SCENE PROSE:
-- Write vivid, grounded scenes or character dialogue tailored to the requested character sub-persona or game-world PC scenario.
-- Show emotion through action, silence, body language, and concrete details rather than telling.`,
+  book: `GENRE CRAFT — BOOK AUTHORSHIP & SCENE PROSE:
+- Write deep, lived-in POV (first or close third) filtered through what the character personally notices, dreads, or remembers.
+- Use scene friction, subtext-loaded dialogue, and physical beats rather than exposition dumps or summary endings.
+- Vary paragraph length drastically (a single gut-punch line beside a detailed sensory beat) for unmistakable human cadence.
+${HUMAN_VOICE_CRAFT_BLOCK}`,
 
   movie: `GENRE CRAFT — MOVIE / SCREENPLAY:
 - Format strictly in readable industry screenplay style:
@@ -45,16 +56,33 @@ export class CreativeWritingEngine {
   }
 
   public static detectCreativeGenreFromChat(message: string): CreativeGenre | null {
-    const lower = message.toLowerCase();
+    const lower = normalizeMistypedText(message).toLowerCase();
+    const tokens = tokenizeNormalized(message);
     const hasWriteIntent =
-      /\b(write|compose|draft|create|generate|rewrite|continue|polish|help me write|give me|make)\b/i.test(lower);
+      /\b(write|compose|draft|create|generate|rewrite|continue|polish|help me write|give me|make|humanize)\b/i.test(lower) ||
+      fuzzyContainsAnyKeyword(tokens, ['write', 'compose', 'draft', 'rewrite', 'humanize']);
     if (!hasWriteIntent) return null;
 
-    if (/\b(poem|poetry|sonnet|haiku|spoken word|stanza|verse|free verse)\b/i.test(lower)) return 'poetry';
-    if (/\b(lyric|lyrics|song|rap|chorus|hook|melody|bars|track)\b/i.test(lower)) return 'lyrics';
+    if (
+      /\b(poem|poetry|sonnet|haiku|spoken word|stanza|verse|free verse)\b/i.test(lower) ||
+      fuzzyContainsAnyKeyword(tokens, ['poetry', 'poem', 'sonnet', 'stanza', 'verse'])
+    ) {
+      return 'poetry';
+    }
+    if (
+      /\b(lyric|lyrics|song|rap|chorus|hook|melody|bars|track|ballad)\b/i.test(lower) ||
+      fuzzyContainsAnyKeyword(tokens, ['lyrics', 'lyric', 'chorus', 'melody'])
+    ) {
+      return 'lyrics';
+    }
     if (/\b(screenplay|movie script|film scene|script|monologue|cold open|act i|slugline)\b/i.test(lower)) return 'movie';
     if (/\b(comedy|stand-up|standup|comedy bit|sketch|roast|joke set|sitcom|punchline)\b/i.test(lower)) return 'comedy';
-    if (/\b(book|novel|chapter|short story|fiction|prologue|narrative|scene|interlude|part i|part ii|part iii)\b/i.test(lower)) return 'book';
+    if (
+      /\b(book|novel|chapter|short story|fiction|prologue|narrative|scene|interlude|part i|part ii|part iii|essay)\b/i.test(lower) ||
+      fuzzyContainsAnyKeyword(tokens, ['chapter', 'novel', 'story', 'prologue', 'essay'])
+    ) {
+      return 'book';
+    }
     return null;
   }
 
@@ -261,7 +289,7 @@ Write a rich, original, publication-grade ${params.genre} piece in the requested
           model: 'gemini-3.1-flash-lite',
           contents: userTask,
           config: {
-            systemInstruction: `You are Zaric's Adaptive Creative Writer. Write authentic, vivid, emotionally grounded work matching the user's learned voice and requested character perspective.\n\n${adaptiveBlock}`,
+            systemInstruction: `You are Zaric's Adaptive Creative Writer. Write authentic, vivid, human-cadenced work with high sentence variation, lived sensory specifics, and zero AI buzzwords or templated phrasing.\n\n${adaptiveBlock}`,
           },
         });
         generatedContent = (response.text || '').trim();

@@ -18,12 +18,24 @@ const VAULT_REV_STORAGE_PREFIX = 'zaric_vault_sync_rev_';
 const AUTO_UPDATED_KEY_SESSION = 'ra_login_updated_key';
 const POST_LOGIN_UPDATE_NOTICE_SESSION = 'ra_login_updated_notice';
 
+export interface PhoneSyncVerificationSummary {
+  passed: boolean;
+  attempts: number;
+  maxAttempts: number;
+  passedTests?: number;
+  totalTests?: number;
+  message: string;
+}
+
 export interface PhoneSyncStatusState {
   revision: number;
   updatedAt: string;
   sourceLabel: string;
   lastSummary: string;
   lastSelfUpdatePrompt?: string;
+  externalPwaUrl?: string;
+  phoneIsBrain?: boolean;
+  lastTestVerification?: PhoneSyncVerificationSummary;
 }
 
 interface UsePhoneSelfUpdateOptions {
@@ -417,6 +429,9 @@ export function usePhoneSelfUpdate({
               sourceLabel: pull.sync.sourceLabel,
               lastSummary: pull.sync.lastSummary,
               lastSelfUpdatePrompt: pull.sync.lastSelfUpdatePrompt,
+              externalPwaUrl: pull.sync.externalPwaUrl,
+              phoneIsBrain: pull.sync.phoneIsBrain,
+              lastTestVerification: pull.sync.lastTestVerification,
             });
             lastAppliedRevisionRef.current = Math.max(
               lastAppliedRevisionRef.current,
@@ -467,6 +482,8 @@ export function usePhoneSelfUpdate({
       sync?: PhoneSyncStatusState & { themeColor?: string; codeRebuildRequired?: boolean };
       bootId?: string;
       eventType?: 'connected' | 'phone_update' | 'code_rebuild_required';
+      bookUpdated?: boolean;
+      memoriesUpdated?: boolean;
     }) => {
       const incoming = payload.sync;
       if (!incoming) return;
@@ -486,6 +503,9 @@ export function usePhoneSelfUpdate({
         sourceLabel: incoming.sourceLabel,
         lastSummary: incoming.lastSummary,
         lastSelfUpdatePrompt: incoming.lastSelfUpdatePrompt,
+        externalPwaUrl: incoming.externalPwaUrl,
+        phoneIsBrain: incoming.phoneIsBrain,
+        lastTestVerification: incoming.lastTestVerification,
       });
 
       if (payload.eventType === 'connected') {
@@ -501,6 +521,13 @@ export function usePhoneSelfUpdate({
       }
       lastAppliedRevisionRef.current = incoming.revision;
 
+      if (payload.bookUpdated && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('zaric-book-updated'));
+      }
+      if (payload.memoriesUpdated && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('zaric-memory-updated'));
+      }
+
       if (!autoApplyRef.current) {
         setPendingReloadNotice(`${incoming.lastSummary} — Auto-Apply paused.`);
         return;
@@ -512,7 +539,7 @@ export function usePhoneSelfUpdate({
       onRefreshRef.current();
 
       if (payload.eventType === 'code_rebuild_required' || incoming.codeRebuildRequired) {
-        void triggerSwCheckAndReload(incoming.lastSummary || 'Code self-update from phone');
+        void triggerSwCheckAndReload(incoming.lastSummary || 'Live app update ready');
       } else {
         onNoticeRef.current(incoming.lastSummary || 'Synced live update from phone.');
       }
@@ -520,15 +547,27 @@ export function usePhoneSelfUpdate({
     [triggerSwCheckAndReload]
   );
 
-  // Same-origin real-time SSE listener (/api/phone-sync/stream)
+  // Same-origin real-time SSE listener (/api/phone-sync/stream) with low-power mobile resume
   useEffect(() => {
     if (typeof window === 'undefined') return;
     let source: EventSource | null = null;
     let closed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let visibleHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
+    const clearReconnect = () => {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    };
 
     const connect = () => {
       if (closed) return;
+      clearReconnect();
+      if (source && source.readyState !== EventSource.CLOSED) {
+        return;
+      }
       try {
         source = new EventSource('/api/phone-sync/stream');
         source.addEventListener('connected', e => {
@@ -559,10 +598,11 @@ export function usePhoneSelfUpdate({
           source?.close();
           source = null;
           if (!closed && !reconnectTimer) {
+            const retryMs = document.visibilityState === 'hidden' ? 15000 : 4000;
             reconnectTimer = setTimeout(() => {
               reconnectTimer = null;
               connect();
-            }, 5000);
+            }, retryMs);
           }
         };
       } catch {
@@ -570,10 +610,64 @@ export function usePhoneSelfUpdate({
       }
     };
 
+    const pokeAndResumeConnection = () => {
+      if (closed) return;
+      if (!source || source.readyState === EventSource.CLOSED) {
+        connect();
+      }
+      fetch('/api/health', { cache: 'no-store' }).catch(() => {});
+      void api.pullPhoneSync()
+        .then(pull => {
+          if (pull?.sync && pull.sync.revision > lastAppliedRevisionRef.current) {
+            handleIncomingServerUpdate({
+              sync: pull.sync,
+              bootId: pull.bootId,
+              eventType: pull.sync.codeRebuildRequired ? 'code_rebuild_required' : 'phone_update',
+              bookUpdated: true,
+              memoriesUpdated: true,
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pokeAndResumeConnection();
+      }
+    };
+
+    const handlePageShow = (evt: PageTransitionEvent) => {
+      if (evt.persisted || !source || source.readyState === EventSource.CLOSED) {
+        source?.close();
+        source = null;
+        pokeAndResumeConnection();
+      }
+    };
+
+    // Light foreground keepalive every 45s only when visible so iOS battery is spared when idle
+    visibleHeartbeatTimer = setInterval(() => {
+      if (!closed && document.visibilityState === 'visible') {
+        if (!source || source.readyState === EventSource.CLOSED) {
+          connect();
+        } else {
+          fetch('/api/health', { cache: 'no-store' }).catch(() => {});
+        }
+      }
+    }, 45000);
+
     connect();
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('online', pokeAndResumeConnection);
+
     return () => {
       closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearReconnect();
+      if (visibleHeartbeatTimer) clearInterval(visibleHeartbeatTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('online', pokeAndResumeConnection);
       source?.close();
     };
   }, [handleIncomingServerUpdate]);

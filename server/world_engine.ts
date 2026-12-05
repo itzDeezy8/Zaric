@@ -2,6 +2,7 @@ import type { Response } from 'express';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { db } from './db.ts';
 import { ResearchEngine } from './research.ts';
+import { geminiQuotaGuard } from './gemini_quota.ts';
 import { generateThreeDCreation, generateUnrealWorldBlueprint } from './studio_builder.ts';
 import type {
   ComparativeWisdomEntry,
@@ -507,7 +508,13 @@ export async function evolveWorldFromWeb(params: {
     },
   });
 
-  const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+  const modelsToTry = geminiQuotaGuard.pickPreferredModels([
+    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen',
+  ]);
+  if (modelsToTry.length === 0) {
+    throw new Error(geminiQuotaGuard.getCooldownNotice(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']));
+  }
   let lastErr: unknown = null;
 
   for (const model of modelsToTry) {
@@ -635,13 +642,14 @@ export async function evolveWorldFromWeb(params: {
       const updatedState = db.addWorldCreation(entry);
       return { creation: entry, state: updatedState };
     } catch (err) {
+      geminiQuotaGuard.recordQuotaError(model, err);
       lastErr = err;
     }
   }
 
-  throw lastErr instanceof Error
-    ? lastErr
-    : new Error('Failed to evolve game world from web knowledge.');
+  throw new Error(
+    geminiQuotaGuard.formatReadableError(lastErr, 'Failed to evolve game world from web knowledge.')
+  );
 }
 
 export function syncWorldCreationToMemory(creationId: string): {
@@ -766,7 +774,13 @@ export async function correlateReligionsForRealLife(params: {
     },
   });
 
-  const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+  const modelsToTry = geminiQuotaGuard.pickPreferredModels([
+    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen',
+  ]);
+  if (modelsToTry.length === 0) {
+    throw new Error(geminiQuotaGuard.getCooldownNotice(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']));
+  }
   let lastErr: unknown = null;
 
   for (const model of modelsToTry) {
@@ -879,13 +893,14 @@ export async function correlateReligionsForRealLife(params: {
       const updatedState = db.addWisdomEntry(wisdom);
       return { wisdom, state: updatedState };
     } catch (err) {
+      geminiQuotaGuard.recordQuotaError(model, err);
       lastErr = err;
     }
   }
 
-  throw lastErr instanceof Error
-    ? lastErr
-    : new Error('Failed to correlate traditions from web knowledge.');
+  throw new Error(
+    geminiQuotaGuard.formatReadableError(lastErr, 'Failed to correlate traditions from web knowledge.')
+  );
 }
 
 function buildFallbackPartsForPrompt(label: string): ThreeDPartSpec[] {

@@ -3,6 +3,8 @@ import type { GroundingSource } from '../types.ts';
 import type { CanonicalAdapterRequest, CanonicalAdapterResponse, ModelProviderAdapter } from './types.ts';
 import { ResearchEngine, type SearchResultItem, type WebpageRetrievalResult } from '../research.ts';
 import { shouldPerformWebSearch } from './searchIntent.ts';
+import { geminiQuotaGuard } from '../gemini_quota.ts';
+import { buildDocumentPartWithCleanup } from '../docs_analyzer.ts';
 
 export class GeminiAdapter implements ModelProviderAdapter {
   public providerName: 'gemini' = 'gemini';
@@ -23,7 +25,11 @@ export class GeminiAdapter implements ModelProviderAdapter {
   }
 
   private normalizeModelId(requested?: string): string {
-    if (!requested || requested === 'gemini-3.8-flash' || requested === 'gemini-flash-latest') {
+    const freeTierModels = new Set([
+      'gemini-4-hydrogen',
+      'gemini-3.1-flash-lite',
+    ]);
+    if (!requested || !freeTierModels.has(requested)) {
       return 'gemini-4-hydrogen';
     }
     return requested;
@@ -43,10 +49,14 @@ export class GeminiAdapter implements ModelProviderAdapter {
       };
     }
 
-    const candidates = Array.from(new Set([normalizedModel, 'gemini-3.1-flash-lite']));
+    const candidates = Array.from(new Set([normalizedModel, 'gemini-3.1-flash-lite'])).filter(
+      c => !geminiQuotaGuard.isModelInCooldown(c)
+    );
+    const orderedCandidates =
+      candidates.length > 0 ? candidates : Array.from(new Set([normalizedModel, 'gemini-3.1-flash-lite']));
     let lastError = 'Unknown Gemini API error';
 
-    for (const candidate of candidates) {
+    for (const candidate of orderedCandidates) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const response = await ai.models.generateContent({
@@ -68,12 +78,16 @@ export class GeminiAdapter implements ModelProviderAdapter {
             message: `Connection verified. Response: "${text.trim()}". Model: ${candidate}${fallbackNote}`,
           };
         } catch (err: any) {
+          const quotaInfo = geminiQuotaGuard.recordQuotaError(candidate, err);
+          if (quotaInfo.isQuota) {
+            lastError = quotaInfo.summary;
+            break;
+          }
           lastError = err?.message || String(err);
           const isTransient =
             lastError.includes('503') ||
             lastError.includes('UNAVAILABLE') ||
-            lastError.includes('high demand') ||
-            lastError.includes('429');
+            lastError.includes('high demand');
           if (!isTransient) {
             return {
               success: false,
@@ -112,7 +126,12 @@ export class GeminiAdapter implements ModelProviderAdapter {
     let ai: GoogleGenAI;
     try {
       ai = this.getClient();
-    } catch {
+    } catch (keyErr: any) {
+      if (request.documentAttachment?.dataUrl) {
+        throw new Error(
+          keyErr?.message || 'GEMINI_API_KEY is required in Settings > Secrets to analyze uploaded documents.'
+        );
+      }
       // Key missing: seamlessly use internal Ra core (which also supports web search fallback)
       const { RaSolarCoreAdapter } = await import('./core.ts');
       const coreAdapter = new RaSolarCoreAdapter();
@@ -124,14 +143,27 @@ export class GeminiAdapter implements ModelProviderAdapter {
       };
     }
 
-    const requestedModel = this.normalizeModelId(request.modelId);
-    const modelsToTry = Array.from(
+    const docHandle = request.documentAttachment?.dataUrl
+      ? await buildDocumentPartWithCleanup(ai, {
+          fileName: request.documentAttachment.name || 'document.pdf',
+          mimeType: request.documentAttachment.mimeType,
+          dataUrl: request.documentAttachment.dataUrl,
+        })
+      : null;
+
+    try {
+    const requestedModel = request.documentAttachment?.dataUrl
+      ? 'gemini-4-hydrogen'
+      : this.normalizeModelId(request.modelId);
+    const allModels = Array.from(
       new Set([
         requestedModel,
-        'gemini-4-hydrogen',
         'gemini-3.1-flash-lite',
+        'gemini-4-hydrogen',
       ])
     );
+    const activeModels = allModels.filter(m => !geminiQuotaGuard.isModelInCooldown(m));
+    const modelsToTry = activeModels.length > 0 ? activeModels : [];
 
     // Format conversation history for Gemini contents
     const contents: Array<{ role: 'user' | 'model'; parts: Array<any> }> = [];
@@ -145,6 +177,9 @@ export class GeminiAdapter implements ModelProviderAdapter {
     }
 
     const currentUserParts: Array<any> = [];
+    if (docHandle) {
+      currentUserParts.push(docHandle.part);
+    }
     if (request.imageAttachment?.dataUrl) {
       const dataUrl = request.imageAttachment.dataUrl;
       const commaIdx = dataUrl.indexOf(',');
@@ -198,8 +233,15 @@ export class GeminiAdapter implements ModelProviderAdapter {
         };
         if (currentModel === 'gemini-3.1-flash-lite') {
           config.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
-        } else if (currentModel === 'gemini-4-hydrogen' && request.taskMode === 'general') {
-          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        } else if (currentModel === 'gemini-4-hydrogen') {
+          const isDeepReasoningMode =
+            request.taskMode === 'coding' ||
+            request.taskMode === 'research' ||
+            request.taskMode === 'planning' ||
+            request.taskMode === 'security';
+          config.thinkingConfig = {
+            thinkingLevel: isDeepReasoningMode ? ThinkingLevel.HIGH : ThinkingLevel.LOW,
+          };
         }
         if (tools.length > 0) {
           config.tools = tools;
@@ -238,6 +280,10 @@ export class GeminiAdapter implements ModelProviderAdapter {
       } catch (err: any) {
         if (timer) clearTimeout(timer);
         const errMsg = err?.message || String(err);
+        const quotaInfo = geminiQuotaGuard.recordQuotaError(currentModel, err);
+        if (quotaInfo.isQuota) {
+          continue;
+        }
 
         if (tools.length > 0) {
           nativeToolFailed = true;
@@ -299,6 +345,11 @@ export class GeminiAdapter implements ModelProviderAdapter {
       modelId: 'ra-solar-core-resilient',
       latencyMs,
     };
+    } finally {
+      if (docHandle) {
+        await docHandle.cleanup();
+      }
+    }
   }
 
   private async generateWithHybridWebGrounding(
@@ -432,7 +483,7 @@ export class GeminiAdapter implements ModelProviderAdapter {
       // Order fastest reliable model first if requested model already timed out
       const orderedFallbackModels = Array.from(
         new Set([...modelsToTry, 'gemini-3.1-flash-lite', 'gemini-4-hydrogen'])
-      );
+      ).filter(m => !geminiQuotaGuard.isModelInCooldown(m));
 
       for (const currentModel of orderedFallbackModels) {
         let hybridTimer: ReturnType<typeof setTimeout> | undefined;
@@ -479,8 +530,9 @@ export class GeminiAdapter implements ModelProviderAdapter {
             groundingSources: searchSources.length > 0 ? searchSources : undefined,
             searchQueries: searchQueries.length > 0 ? searchQueries : undefined,
           };
-        } catch {
+        } catch (err: any) {
           if (hybridTimer) clearTimeout(hybridTimer);
+          geminiQuotaGuard.recordQuotaError(currentModel, err);
         }
       }
 

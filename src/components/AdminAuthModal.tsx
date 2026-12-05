@@ -519,7 +519,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 pt-4 pb-24 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-[#05050a]/90 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-4 pb-24 overflow-y-auto overscroll-contain">
       <div className="bg-[#111118] border border-[#2a2a3b] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 my-auto">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#222232]">

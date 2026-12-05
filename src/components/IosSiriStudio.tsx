@@ -21,11 +21,32 @@ import {
   Trash2,
   CheckCircle2,
   Lock,
+  Cpu,
+  FlaskConical,
+  Globe,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { PhoneSyncStatusState } from '../hooks/usePhoneSelfUpdate.js';
+import {
+  PhoneSyncStatusState,
+  PhoneSyncVerificationSummary,
+} from '../hooks/usePhoneSelfUpdate.js';
 import { publishPhoneSyncDoc, User } from '../lib/firebase.js';
+import { ArchitectTestVerificationResult } from '../types.js';
 import { PWAInstallButton } from './PWAInstallButton.js';
+
+function getSafeHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 type WidgetPreviewMode = 'medium' | 'small' | 'lockscreen' | 'siri';
 type NeuralVoiceName = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
@@ -131,7 +152,11 @@ export const IosSiriStudio: React.FC<{
     }>
   >([]);
   const [deviceLabelInput, setDeviceLabelInput] = useState('My iPhone');
+  const [targetProfileServerUrl, setTargetProfileServerUrl] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.origin : ''
+  );
   const [isIssuingProfile, setIsIssuingProfile] = useState(false);
+  const [isIssuingCodePack, setIsIssuingCodePack] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [showCustomCertForm, setShowCustomCertForm] = useState(false);
   const [customCertPem, setCustomCertPem] = useState('');
@@ -139,11 +164,35 @@ export const IosSiriStudio: React.FC<{
   const [customChainPem, setCustomChainPem] = useState('');
   const [isSavingCert, setIsSavingCert] = useState(false);
 
-  // Phone-to-App Live Self-Update Bridge state
+  // Phone-to-App Live Self-Update Bridge + External PWA Brain state
   const [phoneUpdatePrompt, setPhoneUpdatePrompt] = useState('');
   const [isPushingPhoneUpdate, setIsPushingPhoneUpdate] = useState(false);
   const [phonePairLink, setPhonePairLink] = useState<string | null>(null);
   const [phoneSyncFeedback, setPhoneSyncFeedback] = useState<string | null>(null);
+  const [externalPwaUrl, setExternalPwaUrl] = useState<string>(
+    phoneSyncState?.externalPwaUrl || ''
+  );
+  const [phoneIsBrain, setPhoneIsBrain] = useState<boolean>(
+    phoneSyncState?.phoneIsBrain ?? true
+  );
+  const [savingExternalPwa, setSavingExternalPwa] = useState(false);
+  const [testUntilWorking, setTestUntilWorking] = useState(true);
+  const [lastTestVerification, setLastTestVerification] = useState<
+    PhoneSyncVerificationSummary | ArchitectTestVerificationResult | null
+  >(phoneSyncState?.lastTestVerification || null);
+
+  useEffect(() => {
+    if (!phoneSyncState) return;
+    if (typeof phoneSyncState.externalPwaUrl === 'string' && !externalPwaUrl) {
+      setExternalPwaUrl(phoneSyncState.externalPwaUrl);
+    }
+    if (typeof phoneSyncState.phoneIsBrain === 'boolean') {
+      setPhoneIsBrain(phoneSyncState.phoneIsBrain);
+    }
+    if (phoneSyncState.lastTestVerification) {
+      setLastTestVerification(phoneSyncState.lastTestVerification);
+    }
+  }, [phoneSyncState?.revision]);
 
   useEffect(() => {
     loadIosData();
@@ -180,9 +229,13 @@ export const IosSiriStudio: React.FC<{
     setProfileNotice(null);
     setIsIssuingProfile(true);
     try {
+      const targetUrl =
+        targetProfileServerUrl.trim().replace(/\/+$/, '') ||
+        cleanServerUrl ||
+        window.location.origin;
       const res = await api.createOwnerProfileTicket({
         deviceLabel: deviceLabelInput.trim() || 'My iPhone',
-        serverUrl: cleanServerUrl || window.location.origin,
+        serverUrl: targetUrl,
       });
       await loadSigningStatus();
       setProfileNotice('Downloading signed profile — open iPhone Settings → Profile Downloaded → Install.');
@@ -192,6 +245,32 @@ export const IosSiriStudio: React.FC<{
       setErrorMsg(err?.message || 'Could not generate signed Owner iPhone profile.');
     } finally {
       setIsIssuingProfile(false);
+    }
+  };
+
+  const handleDownloadPhoneProfileAndCode = async () => {
+    setErrorMsg(null);
+    setProfileNotice(null);
+    setIsIssuingCodePack(true);
+    try {
+      const targetUrl =
+        targetProfileServerUrl.trim().replace(/\/+$/, '') ||
+        cleanServerUrl ||
+        window.location.origin;
+      const res = await api.createPhoneProfileCodeTicket({
+        deviceLabel: deviceLabelInput.trim() || 'My iPhone',
+        serverUrl: targetUrl,
+        includeData: true,
+      });
+      await loadSigningStatus();
+      setProfileNotice(
+        'Downloading Zaric-iPhone-Profile-And-Full-Code.zip to your phone — contains your signed .mobileconfig profiles, Root CA trust cert, and complete self-updating codebase.'
+      );
+      window.location.assign(res.downloadPath);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not assemble combined phone profile + app code bundle.');
+    } finally {
+      setIsIssuingCodePack(false);
     }
   };
 
@@ -243,12 +322,43 @@ export const IosSiriStudio: React.FC<{
     }
   };
 
+  const handleSaveExternalPwa = async () => {
+    setErrorMsg(null);
+    setPhoneSyncFeedback(null);
+    const trimmed = externalPwaUrl.trim();
+    if (trimmed && !getSafeHttpUrl(trimmed)) {
+      setErrorMsg('External PWA URL must start with https:// or http://.');
+      return;
+    }
+    setSavingExternalPwa(true);
+    try {
+      const res = await api.saveExternalPwaConfig({
+        externalPwaUrl: trimmed,
+        phoneIsBrain,
+      });
+      setExternalPwaUrl(res.sync.externalPwaUrl || '');
+      setPhoneIsBrain(res.sync.phoneIsBrain ?? true);
+      setPhoneSyncFeedback(
+        trimmed
+          ? `External PWA Brain linked to ${trimmed} (phone brain ${
+              res.sync.phoneIsBrain ? 'active' : 'standby'
+            }).`
+          : 'External PWA host preference cleared.'
+      );
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Sign in as Owner Admin first to save External PWA settings.');
+    } finally {
+      setSavingExternalPwa(false);
+    }
+  };
+
   const handlePushPhoneStateNow = async (withPrompt?: string) => {
     setErrorMsg(null);
     setPhoneSyncFeedback(null);
     setIsPushingPhoneUpdate(true);
     try {
       const cleanPrompt = withPrompt?.trim() || undefined;
+      const cleanExternalUrl = getSafeHttpUrl(externalPwaUrl) || undefined;
       const res = await api.pushPhoneSync({
         sourceLabel: deviceLabelInput.trim() || 'My Phone',
         themeColor,
@@ -258,8 +368,14 @@ export const IosSiriStudio: React.FC<{
           continuousMode,
           useNeuralTts,
         },
+        externalPwaUrl: cleanExternalUrl,
+        phoneIsBrain,
         selfUpdatePrompt: cleanPrompt,
+        testUntilWorking,
       });
+      if (res.testVerification) {
+        setLastTestVerification(res.testVerification);
+      }
       if (firebaseUser && firebaseUser.emailVerified) {
         await publishPhoneSyncDoc(firebaseUser, {
           revision: res.sync.revision,
@@ -303,10 +419,11 @@ export const IosSiriStudio: React.FC<{
     setErrorMsg(null);
     try {
       const targetUrl = (customUrl ?? serverUrl).trim();
-      const [wRes, kRes, vRes] = await Promise.all([
+      const [wRes, kRes, vRes, pRes] = await Promise.all([
         api.getIosWidgetData(),
         api.getIosKitPreview(targetUrl || undefined),
         api.getVoiceProfile(),
+        api.getPhoneSyncStatus().catch(() => null),
       ]);
       setWidgetData(wRes);
       setKitPreview({
@@ -318,6 +435,17 @@ export const IosSiriStudio: React.FC<{
         setVoiceStyle(vRes.voiceProfile.voiceStyle);
         setContinuousMode(vRes.voiceProfile.continuousMode);
         setUseNeuralTts(vRes.voiceProfile.useNeuralTts);
+      }
+      if (pRes?.sync) {
+        if (typeof pRes.sync.externalPwaUrl === 'string') {
+          setExternalPwaUrl(pRes.sync.externalPwaUrl);
+        }
+        if (typeof pRes.sync.phoneIsBrain === 'boolean') {
+          setPhoneIsBrain(pRes.sync.phoneIsBrain);
+        }
+        if (pRes.sync.lastTestVerification) {
+          setLastTestVerification(pRes.sync.lastTestVerification);
+        }
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Unable to load iPhone & Siri configuration.');
@@ -474,15 +602,15 @@ export const IosSiriStudio: React.FC<{
   const activeCodeContent = codeFiles[selectedCodeTab] || '';
 
   return (
-    <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 max-w-7xl w-full mx-auto space-y-5">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 sm:px-6 py-4 sm:py-6 max-w-7xl w-full mx-auto space-y-5">
       {/* Studio Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1f1f2e] pb-4">
         <div className="space-y-1">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
-            Download to iPhone &amp; Voice Assistant
+            Download Zaric to iPhone &amp; Voice Assistant
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Install Ra directly onto your iPhone, pick the voice Ra speaks with, launch hands-free Siri-style conversation, and wire Siri / Action Button to talk to Ra.
+            Install Zaric directly onto your iPhone alongside Ra (separate Zaric icon, launch screen, and profile ID so it never overwrites Ra), with low-power connection resume and Siri shortcuts.
           </p>
           {widgetData && (
             <div className="text-xs text-zinc-500 pt-0.5 tabular-nums">
@@ -494,12 +622,12 @@ export const IosSiriStudio: React.FC<{
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={mobileConfigHref}
-            download="Ra-iPhone-Assistant.mobileconfig"
+            download="Zaric-iPhone-App.mobileconfig"
             className="min-h-[42px] flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition cursor-pointer whitespace-nowrap shrink-0"
-            title="Download iPhone Profile to install full-screen Ra Voice Assistant onto your Home Screen"
+            title="Download Zaric iPhone Profile to install beside Ra onto your Home Screen"
           >
             <Smartphone className="w-3.5 h-3.5" />
-            <span>Download iPhone App (.mobileconfig)</span>
+            <span>Download Zaric iPhone App (.mobileconfig)</span>
           </a>
 
           <PWAInstallButton compact={false} />
@@ -516,7 +644,7 @@ export const IosSiriStudio: React.FC<{
           <button
             onClick={handleSendToNextPhone}
             className="min-h-[42px] flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#181825] hover:bg-[#222234] border border-[#2d2d42] text-xs font-medium text-emerald-300 transition cursor-pointer whitespace-nowrap shrink-0"
-            title="Send Ra directly to another phone via AirDrop, Messages, or share link"
+            title="Send Zaric directly to another phone via AirDrop, Messages, or share link"
           >
             {copiedKey === 'sendPhone' ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -528,7 +656,7 @@ export const IosSiriStudio: React.FC<{
 
           <a
             href={nativeZipDownloadHref}
-            download="Ra-iOS-Widget-Siri-Kit.zip"
+            download="Zaric-iOS-Widget-Siri-Kit.zip"
             className="min-h-[42px] flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#181825] hover:bg-[#222234] border border-[#2d2d42] text-xs font-medium text-zinc-200 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5 text-zinc-400" />
@@ -691,9 +819,9 @@ export const IosSiriStudio: React.FC<{
                 <div className="w-full max-w-[330px] rounded-[22px] bg-[#0c0c14] border border-[#2a2a3e] p-4 shadow-xl space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="font-solar font-bold text-xs text-amber-400 tracking-wider">
-                        RA
+                      <Sun className="w-3.5 h-3.5 text-purple-400" />
+                      <span className="font-solar font-bold text-xs text-purple-300 tracking-wider">
+                        ZARIC
                       </span>
                     </div>
                     <span className="text-[11px] font-medium text-emerald-400">
@@ -709,7 +837,7 @@ export const IosSiriStudio: React.FC<{
 
                   <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
                     {widgetData?.latestMemory ||
-                      'Tap to launch Ra voice, search live web answers, or write in your style.'}
+                      'Tap to launch Zaric voice, live updates, or Book One drafting.'}
                   </p>
 
                   <div className="pt-1 flex items-center justify-between text-[11px] border-t border-[#1c1c2a]">
@@ -721,10 +849,10 @@ export const IosSiriStudio: React.FC<{
                         onClick={onLaunchVoice}
                         className="font-semibold text-amber-400 hover:underline cursor-pointer"
                       >
-                        Ask Ra →
+                        Ask Zaric →
                       </button>
                     ) : (
-                      <span className="font-semibold text-amber-400">Ask Ra →</span>
+                      <span className="font-semibold text-amber-400">Ask Zaric →</span>
                     )}
                   </div>
                 </div>
@@ -733,11 +861,11 @@ export const IosSiriStudio: React.FC<{
               {previewMode === 'small' && (
                 <div className="w-[162px] h-[162px] rounded-[24px] bg-[#0c0c14] border border-[#2a2a3e] p-3.5 shadow-xl flex flex-col justify-between">
                   <div className="flex items-center justify-between">
-                    <Sun className="w-4 h-4 text-amber-400" />
+                    <Sun className="w-4 h-4 text-purple-400" />
                     <span className="text-[10px] font-medium text-emerald-400">Ready</span>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-xs font-semibold text-zinc-100">Tap to Ask Ra</div>
+                    <div className="text-xs font-semibold text-zinc-100">Tap to Ask Zaric</div>
                     <p className="text-[11px] text-zinc-400 line-clamp-3 leading-snug">
                       {widgetData?.latestMemory || 'Voice & memory connected.'}
                     </p>
@@ -756,12 +884,12 @@ export const IosSiriStudio: React.FC<{
                       3:04
                     </div>
                   </div>
-                  <div className="w-full rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-3.5 py-2.5 text-left space-y-0.5">
+                  <div className="w-full rounded-2xl bg-[#161624]/95 border border-white/15 px-3.5 py-2.5 text-left space-y-0.5">
                     <div className="text-[11px] font-semibold text-zinc-100">
-                      RA AI · {voiceName.toUpperCase()} READY
+                      ZARIC AI · {voiceName.toUpperCase()} READY
                     </div>
                     <div className="text-[11px] text-zinc-300 line-clamp-2">
-                      {widgetData?.latestMemory || 'Tap to speak with Ra'}
+                      {widgetData?.latestMemory || 'Tap to speak with Zaric'}
                     </div>
                   </div>
                 </div>
@@ -883,22 +1011,37 @@ export const IosSiriStudio: React.FC<{
                   Phone-to-App Self-Update Bridge
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  Push settings, theme, voice, or live code updates straight from your phone to this app automatically.
+                  Push settings, theme, voice, or verified live code updates straight from your phone to this app.
                 </p>
               </div>
-              {onToggleAutoApplyPhoneUpdates && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => onToggleAutoApplyPhoneUpdates(!autoApplyPhoneUpdates)}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer shrink-0 ${
-                    autoApplyPhoneUpdates
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  onClick={() => setTestUntilWorking(prev => !prev)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    testUntilWorking
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                       : 'bg-[#161622] border-[#282838] text-zinc-400'
                   }`}
+                  title="Runs TypeScript, full server/UI unit tests, and production bundle verification iteratively up to 3 repair passes before keeping any update"
                 >
-                  Auto-Apply Phone Updates: {autoApplyPhoneUpdates ? 'On' : 'Off'}
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  <span>Test Until Working: {testUntilWorking ? 'On' : 'Off'}</span>
                 </button>
-              )}
+                {onToggleAutoApplyPhoneUpdates && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleAutoApplyPhoneUpdates(!autoApplyPhoneUpdates)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer shrink-0 ${
+                      autoApplyPhoneUpdates
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-[#161622] border-[#282838] text-zinc-400'
+                    }`}
+                  >
+                    Auto-Apply Phone Updates: {autoApplyPhoneUpdates ? 'On' : 'Off'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {phoneSyncState && (
@@ -909,6 +1052,38 @@ export const IosSiriStudio: React.FC<{
                 <span className="text-zinc-500">
                   {phoneSyncState.sourceLabel}
                 </span>
+              </div>
+            )}
+
+            {lastTestVerification && (
+              <div
+                className={`rounded-xl border px-3 py-2.5 text-xs space-y-1 ${
+                  lastTestVerification.passed
+                    ? 'bg-emerald-950/35 border-emerald-700/50 text-emerald-200'
+                    : 'bg-red-950/35 border-red-700/50 text-red-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Verification Gate:{' '}
+                      {lastTestVerification.passed ? 'All Tests Passed & Updated' : 'Auto-Reverted'}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[11px] opacity-85">
+                    {lastTestVerification.attempts}/{lastTestVerification.maxAttempts} attempt(s)
+                    {'passedTests' in lastTestVerification &&
+                    typeof lastTestVerification.passedTests === 'number'
+                      ? ` · ${lastTestVerification.passedTests}/${lastTestVerification.totalTests ?? lastTestVerification.passedTests} tests`
+                      : ''}
+                    {'durationMs' in lastTestVerification &&
+                    typeof lastTestVerification.durationMs === 'number'
+                      ? ` · ${lastTestVerification.durationMs}ms`
+                      : ''}
+                  </span>
+                </div>
+                <p className="text-[11px] opacity-90">{lastTestVerification.message}</p>
               </div>
             )}
 
@@ -938,7 +1113,7 @@ export const IosSiriStudio: React.FC<{
                 onClick={() => handlePushPhoneStateNow(phoneUpdatePrompt)}
                 className="min-h-[40px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs disabled:opacity-50 transition cursor-pointer shrink-0"
               >
-                {isPushingPhoneUpdate ? 'Updating...' : 'Self-Update App'}
+                {isPushingPhoneUpdate ? 'Testing & Updating...' : 'Test & Self-Update'}
               </button>
             </div>
 
@@ -976,31 +1151,117 @@ export const IosSiriStudio: React.FC<{
             )}
           </section>
 
+          {/* External PWA Brain & Portable Code Export */}
+          <section className="bg-[#111118] border border-amber-500/30 rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-amber-400" />
+                  <h2 className="text-sm font-semibold text-zinc-100">
+                    External PWA Brain &amp; Standalone Code Export
+                  </h2>
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Hardware carrier eSIM chips only store cellular subscriber identity and cannot execute JS or AI code. Instead, install Zaric as a standalone <strong className="text-zinc-200">External PWA</strong> paired with your phone so your phone acts as the live controller (&ldquo;brain&rdquo;), or export the full self-updating source pack to host anywhere.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhoneIsBrain(prev => !prev)}
+                className={`min-h-[34px] px-3 py-1 rounded-xl border text-xs font-medium transition cursor-pointer shrink-0 ${
+                  phoneIsBrain
+                    ? 'bg-amber-500/15 border-amber-500/45 text-amber-300'
+                    : 'bg-[#161622] border-[#282838] text-zinc-400'
+                }`}
+              >
+                Phone Is Brain: {phoneIsBrain ? 'Active' : 'Standby'}
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="url"
+                value={externalPwaUrl}
+                onChange={e => setExternalPwaUrl(e.target.value)}
+                placeholder="External PWA Host URL (e.g. https://zaric.yourdomain.com)"
+                className="flex-1 bg-[#09090e] border border-[#252536] focus:border-amber-500/50 rounded-xl px-3.5 py-2 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-600 outline-none"
+              />
+              <button
+                type="button"
+                disabled={savingExternalPwa}
+                onClick={handleSaveExternalPwa}
+                className="min-h-[38px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs disabled:opacity-50 transition cursor-pointer shrink-0"
+              >
+                {savingExternalPwa ? 'Saving...' : 'Save External PWA'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <PWAInstallButton />
+
+              {getSafeHttpUrl(externalPwaUrl) && (
+                <a
+                  href={getSafeHttpUrl(externalPwaUrl)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#181825] hover:bg-[#222234] border border-[#2d2d42] text-xs font-medium text-cyan-300 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Open External PWA</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+
+              <button
+                type="button"
+                disabled={isIssuingCodePack}
+                onClick={() =>
+                  isAdmin ? handleDownloadPhoneProfileAndCode() : onOpenSignIn?.()
+                }
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-semibold text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>
+                  {isIssuingCodePack
+                    ? 'Packaging Profile + Full Code...'
+                    : isAdmin
+                    ? 'Download Profile + Full App Code (.zip)'
+                    : 'Sign In to Export Profile + Code (.zip)'}
+                </span>
+              </button>
+            </div>
+          </section>
+
           {/* Standalone Phone Architecture + Direct Install */}
           <section className="bg-[#111118] border border-[#232331] rounded-2xl p-4 sm:p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Standalone Phone App (No Shortcuts · Zero Heavy Phone Storage)
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Standalone Zaric iPhone App (Side-by-Side with Ra · Low-Power Net Continuity)
+              </h2>
+              <span className="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/35 text-[10px] font-semibold text-purple-300">
+                Distinct ID: com.zaric.companion
+              </span>
+            </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Your phone runs Ra’s live full-screen assistant directly (mic, speaker, <strong className="text-zinc-200">“Hey Ra”</strong> wake-word standby, and voice selection in {voiceName}) while all memories, conversations, AI models, and live internet search stay in the cloud—using virtually zero storage on your phone.
+              Zaric uses its own dedicated Apple WebClip identifier (<code className="text-zinc-200">com.zaric.*</code>), obsidian lightning icon, and launch splash screen so you can install <strong className="text-zinc-200">Zaric</strong> and <strong className="text-zinc-200">Ra</strong> side-by-side without overwriting either app. On iPhone, Zaric automatically pauses heavy polling while idle to protect battery and immediately resumes its live SSE network stream on wake.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div className="bg-[#0a0a10] border border-[#212130] rounded-xl p-3.5 space-y-2">
                 <div className="text-xs font-semibold text-amber-300">
-                  1. Best iPhone Install: Safari → Add to Home Screen
+                  1. Install Zaric Beside Ra on iPhone
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  For the cleanest iOS keyboard &amp; microphone support, open Ra in <strong>Safari</strong> → tap <strong>Share</strong> → <strong>Add to Home Screen</strong>. (If you installed an older icon or <code className="text-zinc-300">.mobileconfig</code>, remove the old Home Screen icon and re-add once to load the latest fixes.)
+                  Download the updated <strong className="text-zinc-200">Zaric Profile (.mobileconfig)</strong> in Safari (or tap <strong>Share → Add to Home Screen</strong>) to get Zaric&apos;s distinct purple-lightning emblem &amp; launch screen without replacing Ra.
                 </p>
                 <div className="flex gap-2">
                   <a
                     href={mobileConfigHref}
-                    download="Ra-iPhone-Assistant.mobileconfig"
+                    download="Zaric-iPhone-App.mobileconfig"
                     className="flex-1 min-h-[38px] flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Download Profile</span>
+                    <span>Download Zaric Profile</span>
                   </a>
                   <button
                     onClick={handleSendToNextPhone}
@@ -1014,10 +1275,10 @@ export const IosSiriStudio: React.FC<{
 
               <div className="bg-[#0a0a10] border border-[#212130] rounded-xl p-3.5 space-y-2">
                 <div className="text-xs font-semibold text-amber-300">
-                  2. Hands-Free Wake Word + Live Net
+                  2. Low-Power Net Resume &amp; Background Kit
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Launch Ra once, open <strong>Pick Voice</strong>, and turn on <strong>Wake “Hey Ra”</strong>. Your phone listens passively in standby without storing AI weights or databases locally, while streaming real-time Google Search &amp; neural speech over the net.
+                  Uses zero tight background loops in Safari/WebClip—reconnecting instantly on <code className="text-zinc-300">visibilitychange</code>, <code className="text-zinc-300">pageshow</code>, and <code className="text-zinc-300">online</code>. For true OS-level background refresh when minimized, open the downloadable Xcode Kit (<code className="text-zinc-300">Info-BackgroundModes.plist</code> + <code className="text-zinc-300">BGAppRefreshTask</code>).
                 </p>
                 <button
                   onClick={() => handleCopy(voiceDeepLink, 'voiceLink')}
@@ -1053,7 +1314,10 @@ export const IosSiriStudio: React.FC<{
             </p>
 
             {profileNotice && (
-              <div className="flex items-start gap-2 rounded-xl bg-emerald-950/50 border border-emerald-800/80 px-3 py-2 text-xs text-emerald-200">
+              <div
+                key={profileNotice}
+                className="toast-slide-in flex items-start gap-2 rounded-xl bg-emerald-950/50 border border-emerald-800/80 px-3 py-2 text-xs text-emerald-200"
+              >
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <span>{profileNotice}</span>
               </div>
@@ -1148,30 +1412,62 @@ export const IosSiriStudio: React.FC<{
                   )}
                 </div>
 
-                {/* Step 2: Generate & Download Personalized Signed Owner Profile */}
-                <div className="rounded-xl bg-[#0a0a10] border border-amber-500/25 p-3.5 space-y-2.5">
+                {/* Step 2: Generate & Download Personalized Signed Owner Profile + Full App Code */}
+                <div className="rounded-xl bg-[#0a0a10] border border-amber-500/25 p-3.5 space-y-3">
                   <div className="text-xs font-semibold text-amber-300">
-                    Step 2: Download Signed Owner Profile (Auto-Pairs This iPhone)
+                    Step 2: Download Signed Owner Profile &amp; Standalone Code Pack
                   </div>
                   <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    Creates a CMS-signed <code className="text-zinc-300">.mobileconfig</code> carrying a revocable device key for your iPhone. Open this page in <strong>Safari on iPhone</strong> → tap Download → install in <strong>Settings → Profile Downloaded</strong>.
+                    Apple&apos;s <code className="text-zinc-300">.mobileconfig</code> format configures iPhone Settings and your auto-paired Home Screen app, while downloading the combined <strong className="text-zinc-200">Profile + Full App Code (.zip)</strong> saves the complete runnable Zaric/Ra codebase, autonomous update bridge (<code className="text-zinc-300">RA_SOVEREIGN_UPDATER.json</code>), and signed iPhone profiles directly onto your phone so Ra can update and run independently outside AI Studio.
                   </p>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={deviceLabelInput}
-                      onChange={e => setDeviceLabelInput(e.target.value)}
-                      placeholder="Device name (e.g. Joshua iPhone 16)"
-                      className="flex-1 bg-[#07070c] border border-[#2a2a3b] focus:border-amber-500/50 rounded-xl px-3 py-2 text-[16px] sm:text-xs text-white outline-none"
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-mono text-zinc-400">Device Label</label>
+                      <input
+                        type="text"
+                        value={deviceLabelInput}
+                        onChange={e => setDeviceLabelInput(e.target.value)}
+                        placeholder="Device name (e.g. Joshua iPhone 16)"
+                        className="w-full bg-[#07070c] border border-[#2a2a3b] focus:border-amber-500/50 rounded-xl px-3 py-2 text-[16px] sm:text-xs text-white outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-mono text-zinc-400">
+                        Target Server URL (Current or Standalone Host)
+                      </label>
+                      <input
+                        type="url"
+                        value={targetProfileServerUrl}
+                        onChange={e => setTargetProfileServerUrl(e.target.value)}
+                        placeholder="https://your-zaric-host.run.app"
+                        className="w-full bg-[#07070c] border border-[#2a2a3b] focus:border-amber-500/50 rounded-xl px-3 py-2 text-[16px] sm:text-xs font-mono text-zinc-200 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={handleDownloadSignedOwnerProfile}
                       disabled={isIssuingProfile}
-                      className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Smartphone className="w-3.5 h-3.5" />
                       <span>{isIssuingProfile ? 'Signing...' : 'Download Signed Owner Profile'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadPhoneProfileAndCode}
+                      disabled={isIssuingCodePack}
+                      className="min-h-[40px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      title="Save signed .mobileconfig profiles + full standalone Zaric/Ra codebase to your iPhone"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>
+                        {isIssuingCodePack ? 'Packing Code & Profile...' : 'Download Profile + Full App Code (.zip)'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1395,7 +1691,7 @@ export const IosSiriStudio: React.FC<{
                 </button>
                 <a
                   href={nativeZipDownloadHref}
-                  download="Ra-iOS-Widget-Siri-Kit.zip"
+                  download="Zaric-iOS-Widget-Siri-Kit.zip"
                   className="min-h-[34px] flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />

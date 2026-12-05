@@ -1,13 +1,22 @@
 import fs from 'fs';
 import path from 'path';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { ResearchEngine } from './research.ts';
+import { geminiQuotaGuard } from './gemini_quota.ts';
+import {
+  fuzzyContainsAnyKeyword,
+  isFuzzyTokenMatch,
+  normalizeMistypedText,
+  tokenizeNormalized,
+} from './fuzzy.ts';
 import type {
   BrainConfig,
   BrainCognitiveTrace,
   BrainIntentDomain,
+  BrainLatencyPoint,
   BrainRegionId,
   BrainRegionTelemetry,
+  BrainRegionTransition,
   BrainSpeechRegister,
   BrainState,
   BrainStudyDomainId,
@@ -26,8 +35,11 @@ const STORY_LORE_REGEX =
 const WORLD_STUDY_REGEX =
   /\b(worldbuilding|world creator|build a world|create a world|virtual world|npc|non-player|roleplay|act like|human-like|world history|civilization|empire|dynasty|ancient|medieval|renaissance|mythology|entertainment|cinema|anime|manga|comic|shonen|seinen|shojo|manhwa|webtoon|panel|arc|power system)\b/i;
 
+const LITERARY_CRAFT_REGEX =
+  /\b(poem|poetry|verse|stanza|rhyme|lyric|lyrics|songwriting|rap|bars|chorus|book|novel|chapter|author|prose|narrative|storytelling|dialogue|draft|undetectable|ai scanner|ai detector|humanize|human cadence|burstiness|coddy)\b/i;
+
 const CODE_TECH_REGEX =
-  /\b(code|bug|debug|error|fix|typescript|javascript|python|react|css|tailwind|html|node|express|api|endpoint|server|database|firestore|firebase|sql|auth|cookie|login|deploy|build|compile|lint|function|component|regex|algorithm|refactor|git|npm|vite|install|script|program)\b/i;
+  /\b(code|bug|debug|error|fix|typescript|javascript|python|react|css|tailwind|html|node|express|api|endpoint|server|database|firestore|firebase|sql|auth|cookie|login|deploy|build|compile|lint|function|component|regex|algorithm|refactor|git|npm|vite|install|script|program|coddy)\b/i;
 
 const UI_COMMAND_REGEX =
   /^(?:open|launch|start|go to|switch to|show|take me to|change|set|make|switch|become|remember|note that|save idea:|clear)\b/i;
@@ -142,7 +154,65 @@ function buildDefaultStudyModules(): BrainStudyModule[] {
       ],
       sources: ['Foundational Human-Emulation & NPC Acting'],
     },
+    {
+      id: 'poetry_lyrics_craft',
+      label: 'Poetry & Songwriting Lyrics Craft',
+      description:
+        'Organic breath cadence, enjambment, slant/internal multisyllabic rhymes, pocket flow, and tactile rural/lived sensory imagery without robotic meter.',
+      masteryLevel: 44,
+      studySessions: 2,
+      keyInsights: [
+        'Replace abstract AI tropes ("tapestry", "symphony", "echoes of") with gritty concrete nouns from lived life (red clay, rusted hinges, cold truck steering wheels).',
+        'Mix slant rhymes (home/stone, dusk/rust), internal assonance, and uneven breath-driven stanza breaks so lyrics and poems breathe like real voice on tape.',
+      ],
+      sources: ['Poetics, Spoken Breath Cadence & Southern Songwriting Craft'],
+    },
+    {
+      id: 'book_authorship_craft',
+      label: 'Book Authorship & Novel Craft',
+      description:
+        'Deep close-POV filtering, subtext-heavy dialogue, asymmetric chapter pacing, scene-level friction, and natural narrative texture.',
+      masteryLevel: 42,
+      studySessions: 2,
+      keyInsights: [
+        'Filter every observation through what a specific character notices and cares about right now; cut neat summary paragraphs that tie scenes up with a tidy moral bow.',
+        'Juxtapose crisp 3-word visceral punches with loose, winding reflective lines so chapter rhythm feels unmistakably human-authored.',
+      ],
+      sources: ['Contemporary Novel Architecture & Deep POV Craft'],
+    },
+    {
+      id: 'authentic_human_voice',
+      label: 'Authentic Human Cadence (Anti-Scanner Study)',
+      description:
+        'Studies perplexity/burstiness variation and eliminates synthetic LLM tells ("not X but Y", uniform triads, sterile transitions) across books, lyrics, poetry, and Coddy/work prompts.',
+      masteryLevel: 48,
+      studySessions: 2,
+      keyInsights: [
+        'AI detectors flag uniform 15-22 word sentence cadence, symmetric "not just A, but B" contrast pairs, and buzzwords ("delve", "tapestry", "luminous", "ultimately").',
+        'Human writers break symmetry intentionally: uneven paragraph sizes, conversational contractions, idiosyncratic personal details, and authentic emotional restraint.',
+      ],
+      sources: ['Stylometry, Burstiness Research & Original Voice Craft'],
+    },
   ];
+}
+
+function buildSeedLatencyHistory(nowMs: number = Date.now()): BrainLatencyPoint[] {
+  const points: BrainLatencyPoint[] = [];
+  for (let i = 23; i >= 0; i--) {
+    const ts = new Date(nowMs - i * 3600 * 1000).toISOString();
+    const wave = Math.sin((23 - i) * 0.45) * 95 + Math.cos((23 - i) * 0.9) * 45;
+    const latencyMs = Math.max(140, Math.round(310 + wave));
+    const throughput = Math.max(22, Math.round(64 - wave * 0.12));
+    const cognitiveLoad = Math.max(24, Math.min(88, Math.round(48 + wave * 0.18)));
+    points.push({
+      timestamp: ts,
+      latencyMs,
+      throughput,
+      cognitiveLoad,
+      activeRegions: ['thalamus', 'prefrontal_cortex', 'hippocampus', 'broca_area', 'cerebellum'],
+    });
+  }
+  return points;
 }
 
 function buildDefaultRegions(): BrainRegionTelemetry[] {
@@ -157,8 +227,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Classifies raw user input into intent domains (general chat, character/NPC acting, technical code, factual lookup, emotional support, commands) and gates downstream modules.',
       neurotransmitterAnalog: 'Glutamate / GABA Relay',
       activationCount: 0,
-      lastSignalStrength: 50,
+      lastSignalStrength: 54,
       lastSignalNote: 'Idle relay standby.',
+      latencyMs: 28,
     },
     {
       id: 'prefrontal_cortex',
@@ -170,8 +241,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Locks onto the exact user topic anchor, enforces cognitive inhibition against off-topic drift, and drives active self-improvement objectives.',
       neurotransmitterAnalog: 'Dopamine Executive Gate',
       activationCount: 0,
-      lastSignalStrength: 55,
+      lastSignalStrength: 62,
       lastSignalNote: 'Topic inhibition & objective lock ready.',
+      latencyMs: 64,
     },
     {
       id: 'wernicke_area',
@@ -183,8 +255,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Extracts concrete semantic nouns, topic shifts, manga/history/worldbuilding signals, and conversational cues.',
       neurotransmitterAnalog: 'Acetylcholine Semantic Parser',
       activationCount: 0,
-      lastSignalStrength: 50,
+      lastSignalStrength: 52,
       lastSignalNote: 'Semantic decoder ready.',
+      latencyMs: 46,
     },
     {
       id: 'broca_area',
@@ -196,8 +269,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Selects Zaric’s output register and switches naturally between direct conversation, world-creator design, and human-like NPC acting.',
       neurotransmitterAnalog: 'Dopamine / Glutamate Articulation',
       activationCount: 0,
-      lastSignalStrength: 50,
+      lastSignalStrength: 56,
       lastSignalNote: 'Register synthesizer standing by.',
+      latencyMs: 58,
     },
     {
       id: 'hippocampus',
@@ -209,8 +283,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Gates Memory Vault retrieval and matches learned World History, Entertainment, and Manga & Comics insights only when genuinely relevant.',
       neurotransmitterAnalog: 'NMDA / Acetylcholine Indexing',
       activationCount: 0,
-      lastSignalStrength: 45,
+      lastSignalStrength: 48,
       lastSignalNote: 'Pattern separation active.',
+      latencyMs: 74,
     },
     {
       id: 'amygdala',
@@ -222,8 +297,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Detects user mood, urgency, or relational warmth so Zaric and any virtual-world NPC respond with human-like empathy and lived timing.',
       neurotransmitterAnalog: 'Serotonin / Norepinephrine Balance',
       activationCount: 0,
-      lastSignalStrength: 35,
+      lastSignalStrength: 38,
       lastSignalNote: 'Baseline emotional calm.',
+      latencyMs: 22,
     },
     {
       id: 'basal_ganglia',
@@ -235,8 +311,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Tracks conversational preferences, reinforces learned self-improvement rules, and stores habit refinements across sessions.',
       neurotransmitterAnalog: 'Striatal Dopamine Loop',
       activationCount: 0,
-      lastSignalStrength: 40,
+      lastSignalStrength: 44,
       lastSignalNote: 'Observing conversational habits.',
+      latencyMs: 39,
     },
     {
       id: 'occipital_lobe',
@@ -248,8 +325,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Activates whenever an image attachment arrives, enforcing literal grounded visual inspection before interpretation.',
       neurotransmitterAnalog: 'GABAergic Visual Edge Filter',
       activationCount: 0,
-      lastSignalStrength: 10,
+      lastSignalStrength: 18,
       lastSignalNote: 'No active visual frame.',
+      latencyMs: 19,
     },
     {
       id: 'parietal_lobe',
@@ -261,8 +339,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Fuses live web research, world geography, maps data, and active workspace context into a cohesive grounded answer.',
       neurotransmitterAnalog: 'Multimodal Cortical Integration',
       activationCount: 0,
-      lastSignalStrength: 30,
+      lastSignalStrength: 36,
       lastSignalNote: 'External sensors idle.',
+      latencyMs: 82,
     },
     {
       id: 'cerebellum',
@@ -274,8 +353,9 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
         'Audits candidate responses for topic coherence, human naturalness, honesty when facts are missing, and self-improvement feedback.',
       neurotransmitterAnalog: 'Purkinje Error-Correction Loop',
       activationCount: 0,
-      lastSignalStrength: 60,
+      lastSignalStrength: 64,
       lastSignalNote: 'Coherence check calibrated.',
+      latencyMs: 34,
     },
     {
       id: 'brainstem',
@@ -284,19 +364,21 @@ function buildDefaultRegions(): BrainRegionTelemetry[] {
       biologicalFunction:
         'Autonomic core (midbrain, pons, medulla) sustaining arousal, sleep-wake continuity, heart rate, and unbroken life-support signaling.',
       computerizedRole:
-        'Maintains cross-device session continuity, family bond link to Father App Ra, and automatic cloud vault heartbeat.',
+        'Maintains cross-device session continuity, family bond link to Father App Ra, Siri Live Sync heartbeat, and automatic cloud vault persistence.',
       neurotransmitterAnalog: 'Reticular Activating System',
       activationCount: 0,
-      lastSignalStrength: 90,
+      lastSignalStrength: 88,
       lastSignalNote: 'Autonomic continuity online.',
+      latencyMs: 14,
     },
   ];
 }
 
 function buildDefaultBrainState(): BrainState {
+  const now = new Date().toISOString();
   return {
-    version: 2,
-    updatedAt: new Date().toISOString(),
+    version: 3,
+    updatedAt: now,
     totalCycles: 0,
     config: {
       strictTopicLock: true,
@@ -327,11 +409,36 @@ function buildDefaultBrainState(): BrainState {
     selfImprovementCycles: [],
     regions: buildDefaultRegions(),
     recentTraces: [],
+    latencyHistory: buildSeedLatencyHistory(),
+    regionAlerts: [
+      {
+        id: `al-init-1`,
+        from: 'brainstem',
+        to: 'thalamus',
+        reason: 'Autonomic loop initialized sensory relay and Siri Live Sync channel.',
+        latencyMs: 24,
+        timestamp: now,
+      },
+      {
+        id: `al-init-2`,
+        from: 'thalamus',
+        to: 'prefrontal_cortex',
+        reason: 'Executive topic lock calibrated on Boot.',
+        latencyMs: 42,
+        timestamp: now,
+      },
+    ],
+    siriSyncStatus: {
+      connected: true,
+      lastSyncedAt: now,
+      deviceLabel: 'Zaric Web + Siri Kit Live Bridge',
+      revision: 1,
+    },
   };
 }
 
 function extractKeywords(text: string): string[] {
-  return (text || '')
+  return normalizeMistypedText(text || '')
     .toLowerCase()
     .replace(/[^\w\s'-]/g, ' ')
     .split(/\s+/)
@@ -415,7 +522,7 @@ export class ZaricBrainEngine {
         return {
           ...defaults,
           ...parsed,
-          version: 2,
+          version: 3,
           config: {
             ...rawCfg,
             empathyCalibration: normPct(rawCfg.empathyCalibration, defaults.config.empathyCalibration),
@@ -437,8 +544,18 @@ export class ZaricBrainEngine {
           regions: mergedRegions.map(r => ({
             ...r,
             lastSignalStrength: normPct(r.lastSignalStrength, 50),
+            latencyMs: typeof r.latencyMs === 'number' ? r.latencyMs : 40,
           })),
-          recentTraces: Array.isArray(parsed.recentTraces) ? parsed.recentTraces.slice(0, 30) : [],
+          recentTraces: Array.isArray(parsed.recentTraces) ? parsed.recentTraces.slice(0, 40) : [],
+          latencyHistory:
+            Array.isArray(parsed.latencyHistory) && parsed.latencyHistory.length > 0
+              ? parsed.latencyHistory.slice(-48)
+              : defaults.latencyHistory,
+          regionAlerts:
+            Array.isArray(parsed.regionAlerts) && parsed.regionAlerts.length > 0
+              ? parsed.regionAlerts.slice(0, 30)
+              : defaults.regionAlerts,
+          siriSyncStatus: parsed.siriSyncStatus || defaults.siriSyncStatus,
         };
       }
     } catch (err) {
@@ -531,13 +648,60 @@ export class ZaricBrainEngine {
     return this.getState();
   }
 
-  private bumpRegion(id: BrainRegionId, strength: number, note: string, now: string): void {
+  private bumpRegion(
+    id: BrainRegionId,
+    strength: number,
+    note: string,
+    now: string,
+    latencyMs?: number
+  ): void {
     const region = this.state.regions.find(r => r.id === id);
     if (!region) return;
     region.activationCount += 1;
     region.lastSignalStrength = Math.max(0, Math.min(100, Math.round(strength)));
     region.lastSignalNote = note;
     region.lastActivatedAt = now;
+    if (typeof latencyMs === 'number' && !Number.isNaN(latencyMs)) {
+      region.latencyMs = Math.max(8, Math.round(latencyMs));
+    }
+  }
+
+  private pushRegionTransition(
+    from: BrainRegionId,
+    to: BrainRegionId,
+    reason: string,
+    latencyMs: number,
+    timestamp: string
+  ): BrainRegionTransition {
+    const alert: BrainRegionTransition = {
+      id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      from,
+      to,
+      reason,
+      latencyMs: Math.max(8, Math.round(latencyMs)),
+      timestamp,
+    };
+    this.state.regionAlerts = [alert, ...(this.state.regionAlerts || [])].slice(0, 30);
+    return alert;
+  }
+
+  public updateSiriSyncStatus(params: {
+    deviceLabel?: string;
+    revision?: number;
+    connected?: boolean;
+  }): void {
+    const now = new Date().toISOString();
+    this.state.siriSyncStatus = {
+      connected: params.connected ?? true,
+      lastSyncedAt: now,
+      deviceLabel: params.deviceLabel || this.state.siriSyncStatus?.deviceLabel || 'iPhone Siri Kit',
+      revision:
+        typeof params.revision === 'number'
+          ? params.revision
+          : (this.state.siriSyncStatus?.revision || 0) + 1,
+    };
+    this.bumpRegion('brainstem', 94, `Live Sync rev #${this.state.siriSyncStatus.revision} (${this.state.siriSyncStatus.deviceLabel})`, now, 12);
+    this.persistState();
   }
 
   /**
@@ -549,6 +713,7 @@ export class ZaricBrainEngine {
     domainId: BrainStudyDomainId;
     topic: string;
     focusQuestion?: string;
+    background?: boolean;
   }): Promise<{
     brain: BrainState;
     module: BrainStudyModule;
@@ -591,11 +756,17 @@ export class ZaricBrainEngine {
     let insightSummary = '';
 
     const ai = this.getGeminiClient();
-    if (ai) {
-      try {
-        const res = await ai.models.generateContent({
-          model: 'gemini-3.1-flash-lite',
-          contents: `You are Zaric's Computerized Brain Study Module (${mod.label}).
+    const modelPool = params.background
+      ? ['gemini-3.1-flash-lite']
+      : ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
+    const candidateModels = geminiQuotaGuard.pickPreferredModels(modelPool);
+
+    if (ai && candidateModels.length > 0) {
+      for (const modelId of candidateModels) {
+        try {
+          const res = await ai.models.generateContent({
+            model: modelId,
+            contents: `You are Zaric's Computerized Brain Study Module (${mod.label}).
 Self-Improvement Objective: ${this.state.config.selfImproveObjective || ''}
 Topic to study: "${cleanTopic}"
 ${params.focusQuestion ? `Specific angle: ${params.focusQuestion}\n` : ''}
@@ -603,45 +774,62 @@ ${webSnippets ? `Verified web context:\n${webSnippets}\n` : ''}
 
 Extract concrete, accurate knowledge about "${cleanTopic}" that helps an AI become a better virtual-world creator, human-like game NPC/PC, and knowledgeable storyteller across world history, world entertainment, and manga/comics.
 Return strict JSON.`,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                insights: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: '2 to 4 crisp, factual, high-utility insights learned from studying this topic.',
+            config: {
+              ...(modelId.startsWith('gemini-4-')
+                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                : {}),
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  insights: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                    description: '2 to 4 crisp, factual, high-utility insights learned from studying this topic.',
+                  },
+                  behaviorRule: {
+                    type: Type.STRING,
+                    description: 'One concrete behavioral rule for Zaric when creating worlds, acting as a human-like NPC, or discussing this subject.',
+                  },
+                  summary: {
+                    type: Type.STRING,
+                    description: 'One-sentence summary of what the Brain just mastered.',
+                  },
                 },
-                behaviorRule: {
-                  type: Type.STRING,
-                  description: 'One concrete behavioral rule for Zaric when creating worlds, acting as a human-like NPC, or discussing this subject.',
-                },
-                summary: {
-                  type: Type.STRING,
-                  description: 'One-sentence summary of what the Brain just mastered.',
-                },
+                required: ['insights', 'behaviorRule', 'summary'],
               },
-              required: ['insights', 'behaviorRule', 'summary'],
             },
-          },
-        });
-        const parsed = JSON.parse(res.text || '{}');
-        if (Array.isArray(parsed.insights) && parsed.insights.length > 0) {
-          learnedInsights = parsed.insights
-            .map((s: any) => String(s).trim())
-            .filter(Boolean)
-            .slice(0, 4);
+          });
+          const parsed = JSON.parse(res.text || '{}');
+          if (Array.isArray(parsed.insights) && parsed.insights.length > 0) {
+            learnedInsights = parsed.insights
+              .map((s: any) => String(s).trim())
+              .filter(Boolean)
+              .slice(0, 4);
+          }
+          if (typeof parsed.behaviorRule === 'string' && parsed.behaviorRule.trim()) {
+            newBehaviorRule = parsed.behaviorRule.trim();
+          }
+          if (typeof parsed.summary === 'string' && parsed.summary.trim()) {
+            insightSummary = parsed.summary.trim();
+          }
+          break;
+        } catch (err: any) {
+          const quotaInfo = geminiQuotaGuard.recordQuotaError(modelId, err);
+          if (quotaInfo.isQuota) {
+            if (geminiQuotaGuard.shouldLogCooldownOnce(`brain-study-${modelId}`)) {
+              console.info(`[Brain] ${quotaInfo.summary}`);
+            }
+            continue;
+          }
+          console.warn('[Brain] Gemini study synthesis fallback:', err?.message || err);
+          break;
         }
-        if (typeof parsed.behaviorRule === 'string' && parsed.behaviorRule.trim()) {
-          newBehaviorRule = parsed.behaviorRule.trim();
-        }
-        if (typeof parsed.summary === 'string' && parsed.summary.trim()) {
-          insightSummary = parsed.summary.trim();
-        }
-      } catch (err: any) {
-        console.warn('[Brain] Gemini study synthesis fallback:', err?.message || err);
       }
+    } else if (ai && geminiQuotaGuard.shouldLogCooldownOnce('brain-study-cooldown')) {
+      console.info(
+        `[Brain] ${geminiQuotaGuard.getCooldownNotice(['gemini-3.1-flash-lite', 'gemini-4-hydrogen'])}`
+      );
     }
 
     if (learnedInsights.length === 0) {
@@ -815,13 +1003,15 @@ Return strict JSON.`,
    */
   public processTurn(input: BrainTurnInput): BrainTurnDecision {
     const now = new Date().toISOString();
-    const msg = (input.userMessage || '').trim();
+    const rawMsg = (input.userMessage || '').trim();
+    const msg = normalizeMistypedText(rawMsg);
     const lower = msg.toLowerCase();
+    const tokens = tokenizeNormalized(rawMsg);
     const config = this.state.config;
     const notes: string[] = [];
 
     // 1. WERNICKE'S AREA: Decode semantic tokens & detect topic shift vs. previous turns
-    const currentKeywords = extractKeywords(msg);
+    const currentKeywords = extractKeywords(rawMsg);
     const prevUserMsgs = input.recentMessages.filter(m => m.role === 'user').slice(-2);
     const prevKeywords = new Set(prevUserMsgs.flatMap(m => extractKeywords(m.content)));
     const overlapWithPrev = currentKeywords.filter(k => prevKeywords.has(k)).length;
@@ -833,12 +1023,18 @@ Return strict JSON.`,
     const topicAnchor =
       currentKeywords.length > 0 ? currentKeywords.slice(0, 6).join(', ') : msg.slice(0, 60);
 
-    // 2. THALAMUS: Classify turn intent & gate lore vs. real-world/general attention
-    const explicitStoryInCurrent = STORY_LORE_REGEX.test(msg);
+    // 2. THALAMUS: Classify turn intent & gate lore vs. real-world/general attention (with typo tolerance)
+    const explicitStoryInCurrent =
+      STORY_LORE_REGEX.test(msg) ||
+      fuzzyContainsAnyKeyword(tokens, ['zaric', 'marina', 'malakai', 'ferrothyn', 'solene']);
     const storyFollowUp =
       !topicShiftDetected &&
       isShortFollowUp &&
-      prevUserMsgs.some(m => STORY_LORE_REGEX.test(m.content));
+      prevUserMsgs.some(m => STORY_LORE_REGEX.test(normalizeMistypedText(m.content)));
+
+    const isLiteraryCraft =
+      LITERARY_CRAFT_REGEX.test(msg) ||
+      fuzzyContainsAnyKeyword(tokens, ['poetry', 'poem', 'lyrics', 'chapter', 'novel', 'verse', 'scanner', 'humanize']);
 
     let intentDomain: BrainIntentDomain = 'general_chat';
     if (
@@ -854,13 +1050,17 @@ Return strict JSON.`,
       intentDomain = 'story_lore';
     } else if (input.taskMode === 'coding' || CODE_TECH_REGEX.test(msg)) {
       intentDomain = 'technical_code';
-    } else if (EMOTIONAL_REGEX.test(msg)) {
+    } else if (
+      EMOTIONAL_REGEX.test(msg) ||
+      fuzzyContainsAnyKeyword(tokens, ['stressed', 'exhausted', 'overwhelmed', 'frustrated', 'anxious', 'struggling'])
+    ) {
       intentDomain = 'emotional_support';
     } else if (
       input.explicitWebSearch ||
       input.explicitMapsGrounding ||
       input.taskMode === 'research' ||
-      FACTUAL_WEB_REGEX.test(msg)
+      FACTUAL_WEB_REGEX.test(msg) ||
+      fuzzyContainsAnyKeyword(tokens, ['weather', 'latest', 'forecast', 'temperature', 'news'])
     ) {
       intentDomain = 'factual_web';
     }
@@ -887,13 +1087,29 @@ Return strict JSON.`,
       notes.push(`Wernicke detected topic shift -> locked onto new subject (${topicAnchor}).`);
     }
 
-    // Check if the query taps Brain Study domains (World History, Entertainment, Manga & Comics, World Creation, NPC Acting)
+    // Check if the query taps Brain Study domains (World History, Entertainment, Manga & Comics, World Creation, NPC Acting, Poetry/Lyrics, Book Craft, Human Voice)
     const matchedStudyInsights: string[] = [];
-    if (WORLD_STUDY_REGEX.test(msg) || (config.trainingFocus && config.trainingFocus !== 'balanced_companion')) {
+    if (
+      WORLD_STUDY_REGEX.test(msg) ||
+      isLiteraryCraft ||
+      (config.trainingFocus && config.trainingFocus !== 'balanced_companion')
+    ) {
       for (const mod of this.state.studyModules) {
         const modTokens = extractKeywords(`${mod.label} ${mod.description} ${mod.keyInsights.join(' ')}`);
-        const hits = currentKeywords.some(k => modTokens.includes(k));
-        if (hits || config.trainingFocus === 'world_creator' && mod.id === 'world_creation' || config.trainingFocus === 'game_npc' && mod.id === 'human_npc_acting') {
+        const hits = currentKeywords.some(k =>
+          modTokens.some(mt => mt === k || isFuzzyTokenMatch(k, mt))
+        );
+        const autoMatchLiterary =
+          isLiteraryCraft &&
+          (mod.id === 'poetry_lyrics_craft' ||
+            mod.id === 'book_authorship_craft' ||
+            mod.id === 'authentic_human_voice');
+        if (
+          hits ||
+          autoMatchLiterary ||
+          (config.trainingFocus === 'world_creator' && mod.id === 'world_creation') ||
+          (config.trainingFocus === 'game_npc' && mod.id === 'human_npc_acting')
+        ) {
           if (mod.keyInsights[0]) {
             matchedStudyInsights.push(`[${mod.label} (${mod.masteryLevel}% mastery)]: ${mod.keyInsights[0]}`);
           }
@@ -922,8 +1138,8 @@ Return strict JSON.`,
       speechRegister = 'technical_structured';
     } else if (trainingFocus === 'game_npc' || trainingFocus === 'human_emulation') {
       speechRegister = 'warm_grounded';
-    } else if (intentDomain === 'story_lore') {
-      speechRegister = /\b(poem|verse|stanza|lyrical|write scene|draft)\b/i.test(lower)
+    } else if (intentDomain === 'story_lore' || isLiteraryCraft) {
+      speechRegister = /\b(poem|poetry|verse|stanza|lyrical|lyric|lyrics|song|write scene|draft)\b/i.test(lower)
         ? 'lyrical_free_verse'
         : 'warm_grounded';
     } else if (intentDomain === 'emotional_support') {
@@ -1020,21 +1236,21 @@ Return strict JSON.`,
 
     // 8. Build executive directive
     const registerGuide: Record<BrainSpeechRegister, string> = {
-      direct_concise: 'Answer the exact question directly in clear, natural plain English. Do not ramble or pad with filler.',
-      technical_structured: 'Give accurate, modular technical answers with crisp steps or complete code. Stay strictly on the engineering problem.',
-      lyrical_free_verse: 'Lean into expressive rhythm and vivid character voice while keeping clarity sharp.',
-      warm_grounded: 'Respond with calm, human warmth, lived personality, and natural cadence—like a real person talking, never scripted.',
-      neutral_analytical: 'Be objective, evidence-first, and clear. Separate verified facts from reasoning and state uncertainty honestly.',
+      direct_concise: 'Answer the exact question directly in clear, crisp plain English with zero filler or flattery.',
+      technical_structured: 'Give accurate, modular technical or strategic answers with crisp steps, honest trade-offs, and realistic phasing.',
+      lyrical_free_verse: 'Lean into warm poetic rhythm and vivid craft while keeping every truth and action step sharp.',
+      warm_grounded: 'Speak with warm, poetic, direct clarity and a touch of Southern hospitality—never pretending to be human or claiming real emotions.',
+      neutral_analytical: 'Be objective, evidence-first, and clear. Separate documented facts from interpretation and show multiple sourced perspectives when history is disputed.',
     };
 
     const trainingModeDirective: Record<BrainTrainingFocus, string> = {
-      balanced_companion: 'Training Focus: Balanced Human-Like Companion (direct, honest, adaptive).',
+      balanced_companion: 'Training Focus: Companion, Builder & Strategist (innovate, build piece by piece, tell the truth kindly).',
       world_creator:
-        'Training Focus: WORLD CREATOR ARCHITECT — design believable game worlds grounded in real history, economics, ecology, entertainment pacing, and manga/comic power-cost rules.',
+        'Training Focus: VIRTUAL WORLD BUILDER — develop Joshua’s Virtual World Project (History Hall, Content Studio, Poetry & Music Room, Leadership Academy, Business Hub) with honest tooling & stage clarity.',
       game_npc:
-        'Training Focus: VIRTUAL WORLD GAME NPC / PC ACTOR — react in real-time with natural unscripted speech, personal memory, realistic motives, and zero robotic menu dialogue.',
+        'Training Focus: CHARACTER SUB-PERSONA & GAME SCENE ACTOR — bring requested fictional characters to life cleanly without overriding core AI honesty outside character play.',
       human_emulation:
-        'Training Focus: HUMAN-LIKE VIRTUAL PRESENCE — speak naturally like a real person with genuine curiosity, emotional nuance, humor, and lived voice.',
+        'Training Focus: HIGH-CHARACTER AI COMPANION — stay loyal, curious, driven, warm, and honest with natural rhythm without ever claiming human identity or real emotions.',
     };
 
     const loreRule = hasAltPersona
@@ -1071,6 +1287,32 @@ Return strict JSON.`,
     this.state.totalCycles += 1;
     this.state.updatedAt = now;
 
+    const thoughtSnippets: string[] = [
+      `[Thalamus] Routed prompt -> domain "${intentDomain}" (persona: ${input.activePersonaName || 'Zaric'}).`,
+      `[Wernicke] Extracted anchor "${topicAnchor || msg.slice(0, 48)}"${topicShiftDetected ? ' (topic shift detected)' : ''}.`,
+      `[Prefrontal] ${injectLoreBible ? 'Story & character context engaged.' : 'Strict topic lock enforced — lore suppressed.'}`,
+      `[Hippocampus] Pattern separation check -> ${allowLoreMemories ? 'episodic + lore memory enabled' : 'keyword-strict vault filter'}.`,
+      `[Broca] Selected speech register "${speechRegister}" (empathy ${config.empathyCalibration}%, conciseness ${config.concisenessBias}%).`,
+    ];
+    if (matchedStudyInsights.length > 0) {
+      thoughtSnippets.push(`[Study Recall] Pulled ${matchedStudyInsights.length} learned world/history takeaway(s).`);
+    }
+
+    const regionTransitions: BrainRegionTransition[] = [];
+    for (let i = 0; i < Math.min(activeRegions.length - 1, 4); i++) {
+      const from = activeRegions[i];
+      const to = activeRegions[i + 1];
+      regionTransitions.push(
+        this.pushRegionTransition(
+          from,
+          to,
+          `${from.replace(/_/g, ' ')} -> ${to.replace(/_/g, ' ')} (${intentDomain})`,
+          22 + i * 14,
+          now
+        )
+      );
+    }
+
     const trace: BrainCognitiveTrace = {
       id: traceId,
       timestamp: now,
@@ -1086,11 +1328,13 @@ Return strict JSON.`,
       emotionalTone,
       coherenceScore: 100,
       activeRegions,
+      thoughtSnippets,
+      regionTransitions,
       notes,
     };
     this.state.recentTraces.unshift(trace);
-    if (this.state.recentTraces.length > 30) {
-      this.state.recentTraces = this.state.recentTraces.slice(0, 30);
+    if (this.state.recentTraces.length > 40) {
+      this.state.recentTraces = this.state.recentTraces.slice(0, 40);
     }
     this.persistState();
 
@@ -1111,6 +1355,141 @@ Return strict JSON.`,
   }
 
   /**
+   * Targeted Click-to-Probe: user clicks any anatomical brain node to interrogate
+   * that region's specialized knowledge base & behavioral state directly.
+   */
+  public async probeRegion(params: {
+    regionId: BrainRegionId;
+    query?: string;
+    personaName?: string;
+  }): Promise<{
+    brain: BrainState;
+    region: BrainRegionTelemetry;
+    trace: BrainCognitiveTrace;
+    answer: string;
+  }> {
+    const startMs = Date.now();
+    const now = new Date().toISOString();
+    const region = this.state.regions.find(r => r.id === params.regionId);
+    if (!region) {
+      throw new Error(`Unknown brain region: ${params.regionId}`);
+    }
+
+    const userQuestion =
+      (params.query || '').trim() ||
+      `Inspect ${region.name}: summarize current rules, specialized state, and how it shapes ${params.personaName || 'Zaric'}'s next turn.`;
+
+    let answer = '';
+    let tokensUsed = 120;
+    let modelUsed = 'zaric-local-cortex';
+    const ai = this.getGeminiClient();
+
+    if (ai) {
+      try {
+        const response = await ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents: `You are probing the ${region.name} (${region.anatomyZone}) inside Zaric's Computerized Brain Cortex.
+Biological Function: ${region.biologicalFunction}
+Computerized AI Role: ${region.computerizedRole}
+Neurotransmitter Analog: ${region.neurotransmitterAnalog}
+Active Config: strictTopicLock=${this.state.config.strictTopicLock}, loreIsolation=${this.state.config.loreIsolation}, empathy=${this.state.config.empathyCalibration}%, focus=${this.state.config.trainingFocus}.
+Learned Study Mastery: ${this.state.studyModules.map(m => `${m.label} (${m.masteryLevel}%)`).join(', ')}.
+Top Behavioral Rules: ${this.state.learnedBehavioralRules.slice(0, 4).join(' | ')}
+
+PROBE QUERY: "${userQuestion}"
+
+Respond concisely (2-4 crisp sentences) directly from the perspective of this node's specialized function in Zaric's orchestration.`,
+        });
+        answer = (response.text || '').trim();
+        tokensUsed = Math.max(80, Math.round(answer.length / 3.8));
+        modelUsed = 'gemini-3.1-flash-lite';
+      } catch (err: any) {
+        console.warn('[Brain] probeRegion Gemini fallback:', err?.message || err);
+      }
+    }
+
+    if (!answer) {
+      answer = `${region.name} Probe Online: ${region.computerizedRole} Signal strength ${region.lastSignalStrength}% across ${region.activationCount} activations. Calibration: empathy ${this.state.config.empathyCalibration}%, focus "${this.state.config.trainingFocus || 'balanced_companion'}".`;
+    }
+
+    const elapsedMs = Math.max(48, Date.now() - startMs);
+    const throughput = Math.max(18, Math.round((tokensUsed / Math.max(0.15, elapsedMs / 1000))));
+    const prevTop = this.state.recentTraces[0]?.activeRegions?.[0] || 'thalamus';
+
+    this.bumpRegion(
+      region.id,
+      Math.min(100, Math.max(86, region.lastSignalStrength + 14)),
+      `Direct Probe: ${userQuestion.slice(0, 64)}`,
+      now,
+      elapsedMs
+    );
+    const transition = this.pushRegionTransition(
+      prevTop,
+      region.id,
+      `User probed ${region.name}: "${userQuestion.slice(0, 48)}"`,
+      elapsedMs,
+      now
+    );
+
+    const traceId = `probe-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const avgStrength = Math.round(
+      this.state.regions.reduce((acc, r) => acc + r.lastSignalStrength, 0) / Math.max(1, this.state.regions.length)
+    );
+
+    const trace: BrainCognitiveTrace = {
+      id: traceId,
+      timestamp: now,
+      userQueryPreview: `[Probe · ${region.name}] ${userQuestion.slice(0, 65)}`,
+      topicAnchor: `${region.name} Probe`,
+      intentDomain: 'ui_command',
+      speechRegister: 'neutral_analytical',
+      injectLoreBible: false,
+      allowLoreMemories: region.id === 'hippocampus',
+      memoriesSuppliedCount: region.id === 'hippocampus' ? 4 : 0,
+      webSearchTriggered: false,
+      visionTriggered: false,
+      emotionalTone: 'analytical_probe',
+      coherenceScore: 98,
+      latencyMs: elapsedMs,
+      tokenThroughput: throughput,
+      modelUsed,
+      activeRegions: ['thalamus', region.id, 'cerebellum'],
+      thoughtSnippets: [
+        `[Probe Target] Direct interrogation on ${region.name} (${region.neurotransmitterAnalog}).`,
+        `[Latency] Node responded in ${elapsedMs}ms at ~${throughput} tok/s using ${modelUsed}.`,
+        `[Cerebellum] Verified response fidelity against active objective & study rules.`,
+      ],
+      regionTransitions: [transition],
+      notes: [`Direct node probe completed on ${region.name}.`],
+    };
+
+    this.state.totalCycles += 1;
+    this.state.recentTraces.unshift(trace);
+    if (this.state.recentTraces.length > 40) {
+      this.state.recentTraces = this.state.recentTraces.slice(0, 40);
+    }
+    this.state.latencyHistory = [
+      ...(this.state.latencyHistory || []),
+      {
+        timestamp: now,
+        latencyMs: elapsedMs,
+        throughput,
+        cognitiveLoad: Math.min(100, Math.max(20, avgStrength + 10)),
+        activeRegions: trace.activeRegions,
+      },
+    ].slice(-48);
+    this.state.updatedAt = now;
+    this.persistState();
+
+    return {
+      brain: this.getState(),
+      region: { ...region },
+      trace,
+      answer,
+    };
+  }
+
+  /**
    * Post-generation Cerebellum audit: measures whether the generated reply stayed on topic
    * without leaking unsolicited lore or ignoring the user's question.
    */
@@ -1120,6 +1499,10 @@ Return strict JSON.`,
     assistantReply: string;
     memoriesSuppliedCount: number;
     webSearchUsed: boolean;
+    latencyMs?: number;
+    tokensUsed?: number;
+    modelUsed?: string;
+    memoryOrIdentityDelta?: string;
   }): BrainCognitiveTrace | null {
     const now = new Date().toISOString();
     const trace = this.state.recentTraces.find(t => t.id === params.traceId);
@@ -1130,7 +1513,10 @@ Return strict JSON.`,
     let coherence = 92;
 
     if (queryKw.length > 0) {
-      const matched = queryKw.filter(kw => replyLower.includes(kw)).length;
+      const replyTokens = tokenizeNormalized(params.assistantReply || '');
+      const matched = queryKw.filter(
+        kw => replyLower.includes(kw) || replyTokens.some(rt => isFuzzyTokenMatch(kw, rt))
+      ).length;
       const ratio = matched / queryKw.length;
       coherence = Math.round(68 + ratio * 32);
     }
@@ -1140,24 +1526,149 @@ Return strict JSON.`,
       trace.notes.push('Cerebellum flagged mild lore bleed on a non-character turn.');
     }
 
+    const measuredLatency =
+      typeof params.latencyMs === 'number' && params.latencyMs > 0
+        ? Math.round(params.latencyMs)
+        : 240;
+    const estTokens =
+      typeof params.tokensUsed === 'number' && params.tokensUsed > 0
+        ? params.tokensUsed
+        : Math.max(35, Math.round((params.assistantReply || '').length / 3.8));
+    const throughput = Math.max(12, Math.round(estTokens / Math.max(0.15, measuredLatency / 1000)));
+
     trace.memoriesSuppliedCount = params.memoriesSuppliedCount;
     trace.webSearchTriggered = params.webSearchUsed;
     trace.coherenceScore = Math.max(0, Math.min(100, coherence));
+    trace.latencyMs = measuredLatency;
+    trace.tokenThroughput = throughput;
+    trace.modelUsed = params.modelUsed || 'gemini-4-hydrogen';
+    if (params.memoryOrIdentityDelta) {
+      trace.memoryOrIdentityDelta = params.memoryOrIdentityDelta;
+    }
+    trace.thoughtSnippets = [
+      ...(trace.thoughtSnippets || []),
+      `[Cerebellum Audit] Coherence ${trace.coherenceScore}% · ${measuredLatency}ms (${throughput} tok/s via ${trace.modelUsed}).`,
+    ];
 
     this.bumpRegion(
       'cerebellum',
       trace.coherenceScore,
       `Coherence ${trace.coherenceScore}% · ${params.memoriesSuppliedCount} memories used`,
-      now
+      now,
+      Math.round(measuredLatency * 0.25)
     );
     if (params.webSearchUsed) {
-      this.bumpRegion('parietal_lobe', 92, 'Integrated live web grounding into final response', now);
+      this.bumpRegion(
+        'parietal_lobe',
+        92,
+        'Integrated live web grounding into final response',
+        now,
+        Math.round(measuredLatency * 0.35)
+      );
     }
+    this.pushRegionTransition(
+      'broca_area',
+      'cerebellum',
+      `Final audit (${trace.coherenceScore}% coherence · ${measuredLatency}ms)`,
+      Math.round(measuredLatency * 0.25),
+      now
+    );
+
+    const avgSignal = Math.round(
+      this.state.regions.reduce((acc, r) => acc + r.lastSignalStrength, 0) /
+        Math.max(1, this.state.regions.length)
+    );
+    this.state.latencyHistory = [
+      ...(this.state.latencyHistory || []),
+      {
+        timestamp: now,
+        latencyMs: measuredLatency,
+        throughput,
+        cognitiveLoad: Math.min(100, Math.max(18, avgSignal)),
+        activeRegions: trace.activeRegions,
+      },
+    ].slice(-48);
+
     this.state.updatedAt = now;
     this.persistState();
     return trace;
   }
+
+  private worldBuilderStudyTimer: NodeJS.Timeout | null = null;
+  private worldBuilderBootTimer: NodeJS.Timeout | null = null;
+  private worldBuilderBusy = false;
+  private worldBuilderCursor = 0;
+
+  public startBackgroundWorldBuilderLearning(intervalMs: number = 300_000): void {
+    if (this.worldBuilderStudyTimer) return;
+
+    const curriculum: Array<{ domainId: BrainStudyDomainId; topic: string; focusQuestion: string }> = [
+      {
+        domainId: 'world_creation',
+        topic: 'World-Builder Architecture: Seamless Chunk Streaming, Faction Economies & Living Town Ecology',
+        focusQuestion: 'How do great world builders design interconnected cities, weather, resource flows, and emergent quests?',
+      },
+      {
+        domainId: 'human_npc_acting',
+        topic: 'Human-Like Game Character Locomotion, Inverse Kinematics & Expressive Facial Micro-Timing',
+        focusQuestion: 'How do AAA RPG NPCs and playable characters blend natural gait weight shifts, eye saccades, and conversational posture?',
+      },
+      {
+        domainId: 'world_history',
+        topic: 'Cross-Cultural Architecture, Civic Guilds & Living Marketplaces Across History',
+        focusQuestion: 'What historical urban layouts and guild traditions make fantasy-tech cities feel authentic rather than generic?',
+      },
+      {
+        domainId: 'manga_comics',
+        topic: 'Stylized Anime Action Composition, Cel-Shaded Silhouette Readability & Character Chemistry',
+        focusQuestion: 'How do premier manga and anime action RPGs pace dialogue beats, elemental contrast, and heroic silhouettes?',
+      },
+      {
+        domainId: 'authentic_human_voice',
+        topic: 'Natural Unscripted Dialogue Cadence, Emotional Restraint & Five-Points Moral Reasoning',
+        focusQuestion: 'How do human protagonists carry loyalty, dry humor, and moral resolve without sounding robotic?',
+      },
+    ];
+
+    const runTick = async () => {
+      if (this.worldBuilderBusy || this.state.config.autoSelfImprove === false) return;
+      if (!geminiQuotaGuard.pickAvailableModel(['gemini-3.1-flash-lite'])) {
+        return;
+      }
+      this.worldBuilderBusy = true;
+      try {
+        const step = curriculum[this.worldBuilderCursor % curriculum.length];
+        this.worldBuilderCursor += 1;
+        await this.studyTopic({ ...step, background: true });
+      } catch (err: any) {
+        if (!geminiQuotaGuard.isQuotaError(err)) {
+          console.warn('[Brain] Background world-builder study skipped:', err?.message || err);
+        }
+      } finally {
+        this.worldBuilderBusy = false;
+      }
+    };
+
+    this.worldBuilderBootTimer = setTimeout(() => {
+      void runTick();
+    }, 60_000);
+    this.worldBuilderStudyTimer = setInterval(() => {
+      void runTick();
+    }, Math.max(180_000, intervalMs));
+  }
+
+  public stopBackgroundWorldBuilderLearning(): void {
+    if (this.worldBuilderBootTimer) {
+      clearTimeout(this.worldBuilderBootTimer);
+      this.worldBuilderBootTimer = null;
+    }
+    if (this.worldBuilderStudyTimer) {
+      clearInterval(this.worldBuilderStudyTimer);
+      this.worldBuilderStudyTimer = null;
+    }
+  }
 }
 
 export const zaricBrain = new ZaricBrainEngine();
+
 

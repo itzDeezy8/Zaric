@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Cloud,
+  Code2,
   Copy,
   Cpu,
   Download,
@@ -14,10 +15,10 @@ import {
   Eye,
   FileCode2,
   FileDiff,
+  FlaskConical,
   FolderPlus,
   FolderSearch,
   Globe,
-  KeyRound,
   Laptop,
   Layers,
   Lock,
@@ -27,6 +28,7 @@ import {
   RefreshCw,
   Rocket,
   RotateCcw,
+  ScanSearch,
   Send,
   Server,
   ShieldCheck,
@@ -52,6 +54,7 @@ import {
   CloudStackRecord,
   HostedDomainRecord,
   RaAreaDefinition,
+  SandboxRunResult,
   SovereignLockStatus,
 } from '../types.js';
 
@@ -86,8 +89,9 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
   phoneSyncState = null,
   onOpenPhoneSync,
 }) => {
-  const [studioTab, setStudioTab] = useState<StudioViewTab>('app_source');
-  const scope: ArchitectScope = studioTab === 'app_source' ? 'app_source' : 'sandbox';
+  const [studioTab, setStudioTab] = useState<StudioViewTab>(isAdmin ? 'app_source' : 'sandbox');
+  const effectiveTab: StudioViewTab = !isAdmin && studioTab === 'app_source' ? 'sandbox' : studioTab;
+  const scope: ArchitectScope = effectiveTab === 'app_source' ? 'app_source' : 'sandbox';
 
   const [projects, setProjects] = useState<ArchitectProjectInfo[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('default');
@@ -100,6 +104,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
 
   const [appTarget, setAppTarget] = useState<AppPlatformTarget>('auto');
   const [autoApply, setAutoApply] = useState<boolean>(true);
+  const [testUntilWorking, setTestUntilWorking] = useState<boolean>(true);
   const [autoDeploy, setAutoDeploy] = useState<boolean>(true);
   const [isZipping, setIsZipping] = useState<boolean>(false);
   const [deploying, setDeploying] = useState<boolean>(false);
@@ -121,6 +126,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
     }
   }, [initialPrompt]);
   const [busyBatchId, setBusyBatchId] = useState<string | null>(null);
+  const [revertingStable, setRevertingStable] = useState<boolean>(false);
   const [typeChecking, setTypeChecking] = useState(false);
   const [lastTypeCheck, setLastTypeCheck] = useState<ArchitectTypeCheckResult | null>(null);
   const [banner, setBanner] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
@@ -131,6 +137,17 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
   // Inspect file modal & multi-file live preview modal
   const [inspectedFile, setInspectedFile] = useState<{ path: string; content: string } | null>(null);
   const [previewFrame, setPreviewFrame] = useState<{ title: string; url: string } | null>(null);
+
+  // Real-time self-scan & isolated sandbox writer/runner modal
+  const [scanningAndRepairing, setScanningAndRepairing] = useState(false);
+  const [showSandboxRunner, setShowSandboxRunner] = useState(false);
+  const [sandboxRunFilePath, setSandboxRunFilePath] = useState('sandbox_probe.js');
+  const [sandboxRunLanguage, setSandboxRunLanguage] = useState<'js' | 'html'>('js');
+  const [sandboxRunCode, setSandboxRunCode] = useState(
+    "// Runs safely in Zaric's isolated V8 VM (3s timeout, no host fs/process access)\nconst checks = ['privacy-perimeter', 'worker-sync', 'pyramid-log'];\nconsole.log('Zaric sandbox active checks:', checks.join(', '));\n({ status: 'ok', activeModules: checks.length });"
+  );
+  const [runningSandboxCode, setRunningSandboxCode] = useState(false);
+  const [sandboxRunResult, setSandboxRunResult] = useState<SandboxRunResult | null>(null);
 
   // Create New Project / App form modal state
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
@@ -161,49 +178,59 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin && studioTab === 'app_source') {
+      setStudioTab('sandbox');
+    }
+  }, [isAdmin, studioTab]);
+
+  useEffect(() => {
     loadInitialData();
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!isAdmin) return;
-    if (studioTab === 'app_source' || studioTab === 'sandbox') {
+    if (effectiveTab === 'app_source' || effectiveTab === 'sandbox') {
       loadFilesForScope(scope, selectedProjectId);
       setPinnedFiles([]);
     }
-  }, [studioTab, selectedProjectId, isAdmin]);
+  }, [effectiveTab, selectedProjectId, isAdmin]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const parent = chatEndRef.current?.parentElement;
+    if (parent) {
+      parent.scrollTop = parent.scrollHeight;
+    }
   }, [messages.length, isGenerating]);
 
   const loadInitialData = async () => {
     try {
+      const targetScope: ArchitectScope = isAdmin && studioTab === 'app_source' ? 'app_source' : 'sandbox';
       const [stateRes, filesRes, areasRes, projectsRes, domainsRes, cloudsRes, sovRes] = await Promise.all([
-        api.getArchitectState(),
-        api.getArchitectFiles(scope, selectedProjectId),
-        api.getArchitectAreas(),
-        api.getArchitectProjects(),
-        api.getArchitectDomains(),
-        api.getArchitectClouds(),
-        api.getSovereignStatus().catch(() => null),
+        api.getArchitectState().catch(() => null),
+        api.getArchitectFiles(targetScope, selectedProjectId).catch(() => null),
+        isAdmin ? api.getArchitectAreas().catch(() => null) : Promise.resolve(null),
+        api.getArchitectProjects().catch(() => null),
+        api.getArchitectDomains().catch(() => null),
+        api.getArchitectClouds().catch(() => null),
+        isAdmin ? api.getSovereignStatus().catch(() => null) : Promise.resolve(null),
       ]);
-      setMessages(stateRes.messages || []);
-      setBatches(stateRes.batches || []);
-      setLastDeployment(stateRes.lastDeployment || null);
-      setFiles(filesRes.files || []);
-      setAreas(areasRes.areas || []);
-      setProjects(projectsRes.projects || []);
-      setDomains(domainsRes.domains || []);
-      setClouds(cloudsRes.clouds || []);
+      if (stateRes) {
+        setMessages(stateRes.messages || []);
+        setBatches(stateRes.batches || []);
+        setLastDeployment(stateRes.lastDeployment || null);
+        if (stateRes.batches?.[0]) {
+          setExpandedBatches({ [stateRes.batches[0].id]: true });
+        }
+      }
+      if (filesRes) setFiles(filesRes.files || []);
+      if (areasRes) setAreas(areasRes.areas || []);
+      if (projectsRes) setProjects(projectsRes.projects || []);
+      if (domainsRes) setDomains(domainsRes.domains || []);
+      if (cloudsRes) setClouds(cloudsRes.clouds || []);
       if (sovRes?.status) {
         setSovereignStatus(sovRes.status);
       }
-      if (stateRes.batches?.[0]) {
-        setExpandedBatches({ [stateRes.batches[0].id]: true });
-      }
     } catch (err: any) {
-      setBanner({ kind: 'error', text: err?.message || 'Could not load Ra Self-Architect state.' });
+      setBanner({ kind: 'error', text: err?.message || 'Could not load Live Code & Cloud Studio state.' });
     }
   };
 
@@ -439,6 +466,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
         appTarget: scope === 'sandbox' ? appTarget : undefined,
         pinnedFiles,
         applyImmediate: autoApply,
+        testUntilWorking,
       });
 
       setMessages(prev => [
@@ -447,6 +475,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
         res.raMessage,
       ]);
       const finalBatch = res.applyResult?.batch || res.batch;
+      const verification = res.testVerification || res.applyResult?.testVerification;
       if (finalBatch) {
         setBatches(prev => [finalBatch, ...prev]);
         setExpandedBatches(prev => ({ ...prev, [finalBatch.id]: true }));
@@ -457,7 +486,9 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
       if (res.applyResult?.autoReverted) {
         setBanner({
           kind: 'error',
-          text: 'Zaric drafted the update, but TypeScript verification failed so it auto-reverted. Click "Let Zaric Auto-Fix Errors" on the batch to repair it.',
+          text:
+            verification?.message ||
+            'Zaric drafted the update, but verification failed so it auto-reverted. Click "Test Loop & Update" or "Let Zaric Auto-Fix Errors" on the batch.',
         });
       } else if (res.applyResult?.success) {
         await Promise.all([
@@ -475,7 +506,9 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
           : '';
         setBanner({
           kind: 'success',
-          text: `Command built & verified cleanly.${restartHint}`,
+          text: verification?.message
+            ? `${verification.message}${restartHint}`
+            : `Command built & verified cleanly.${restartHint}`,
         });
         return;
       }
@@ -589,7 +622,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
     setBusyBatchId(batchId);
     setBanner(null);
     try {
-      const res = await api.applyArchitectBatch(batchId);
+      const res = await api.applyArchitectBatch(batchId, { testUntilWorking });
       setBatches(prev => prev.map(b => (b.id === batchId ? res.batch : b)));
       if (res.typeCheckResult) {
         setLastTypeCheck(res.typeCheckResult);
@@ -598,7 +631,9 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
       if (res.autoReverted) {
         setBanner({
           kind: 'error',
-          text: 'TypeScript verification failed, so Ra automatically restored your previous files. Click "Let Ra Auto-Fix Errors" on the batch to repair it.',
+          text:
+            res.testVerification?.message ||
+            'Verification failed, so Zaric automatically restored your previous files. Click "Test Loop & Update" or "Let Zaric Auto-Fix Errors".',
         });
       } else {
         await Promise.all([
@@ -616,11 +651,62 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
           : '';
         setBanner({
           kind: 'success',
-          text: `Code update applied & verified cleanly.${restartHint}`,
+          text: res.testVerification?.message
+            ? `${res.testVerification.message}${restartHint}`
+            : `Code update applied & verified cleanly.${restartHint}`,
         });
       }
     } catch (err: any) {
       setBanner({ kind: 'error', text: err?.message || 'Failed to apply update batch.' });
+    } finally {
+      setBusyBatchId(null);
+    }
+  };
+
+  const handleTestAndApplyBatch = async (batchId: string) => {
+    setBusyBatchId(batchId);
+    setBanner(null);
+    try {
+      const res = await api.testAndApplyArchitectUpdate({
+        batchId,
+        maxAttempts: 3,
+      });
+      const updatedBatch = res.batch;
+      if (updatedBatch) {
+        setBatches(prev => prev.map(b => (b.id === updatedBatch.id ? updatedBatch : b)));
+      }
+      if (res.testVerification?.typeCheck) {
+        setLastTypeCheck(res.testVerification.typeCheck);
+      }
+      if (!res.success || res.autoReverted) {
+        setBanner({
+          kind: 'error',
+          text:
+            res.testVerification?.message ||
+            'Test-until-working loop failed across repair attempts and kept your previous code untouched.',
+        });
+      } else if (updatedBatch) {
+        await Promise.all([
+          loadFilesForScope(updatedBatch.scope, updatedBatch.projectId || selectedProjectId),
+          refreshProjectsDomainsClouds(),
+        ]);
+        const restartHint = updatedBatch.requiresServerRestart
+          ? ' Server module updated — click Build & Deploy Live to activate backend changes.'
+          : updatedBatch.clientUpdated
+          ? ' UI code updated — click Build & Deploy Live or Reload App.'
+          : '';
+        setBanner({
+          kind: 'success',
+          text: `${res.testVerification.message}${restartHint}`,
+        });
+      } else {
+        setBanner({
+          kind: 'success',
+          text: res.testVerification?.message || 'Test-until-working verification passed.',
+        });
+      }
+    } catch (err: any) {
+      setBanner({ kind: 'error', text: err?.message || 'Test-until-working loop failed.' });
     } finally {
       setBusyBatchId(null);
     }
@@ -665,6 +751,37 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
     }
   };
 
+  const handleRevertToLastStable = async () => {
+    if (revertingStable) return;
+    setRevertingStable(true);
+    setBanner(null);
+    try {
+      const res = await api.revertArchitectToLastStable({
+        scope,
+        projectId: scope === 'sandbox' ? selectedProjectId : undefined,
+      });
+      setBatches(prev => prev.map(b => (b.id === res.batch.id ? res.batch : b)));
+      await Promise.all([
+        loadFilesForScope(scope, selectedProjectId),
+        refreshProjectsDomainsClouds(),
+      ]);
+      setBanner({
+        kind: 'success',
+        text:
+          res.batch.scope === 'app_source'
+            ? `${res.message} Click Reload App or Build & Deploy Live if needed.`
+            : res.message,
+      });
+    } catch (err: any) {
+      setBanner({
+        kind: 'error',
+        text: err?.message || 'No previously verified working update is available to revert.',
+      });
+    } finally {
+      setRevertingStable(false);
+    }
+  };
+
   const handleRejectBatch = async (batchId: string) => {
     setBusyBatchId(batchId);
     try {
@@ -693,6 +810,56 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
       setBanner({ kind: 'error', text: err?.message || 'TypeScript check failed.' });
     } finally {
       setTypeChecking(false);
+    }
+  };
+
+  const handleScanAndRepairApp = async () => {
+    if (scanningAndRepairing) return;
+    setScanningAndRepairing(true);
+    setBanner(null);
+    try {
+      const res = await api.runWorldEvolutionCycle(
+        'Real-time Zaric self-scan and repair across workspace UI and server health'
+      );
+      await loadInitialData();
+      setBanner({
+        kind: 'success',
+        text: `Self-Scan Complete: ${res.summary}`,
+      });
+    } catch (err: any) {
+      setBanner({ kind: 'error', text: err?.message || 'Real-time self-scan failed.' });
+    } finally {
+      setScanningAndRepairing(false);
+    }
+  };
+
+  const handleSaveAndRunSandbox = async (executeAfterWrite: boolean) => {
+    if (runningSandboxCode) return;
+    setRunningSandboxCode(true);
+    setBanner(null);
+    try {
+      const targetPath = sandboxRunFilePath.trim() || (sandboxRunLanguage === 'html' ? 'preview.html' : 'sandbox_probe.js');
+      await api.writeArchitectSandboxFile({
+        projectId: selectedProjectId,
+        filePath: targetPath,
+        content: sandboxRunCode,
+      });
+      await loadFilesForScope('sandbox', selectedProjectId);
+      if (executeAfterWrite) {
+        const res = await api.runArchitectSandboxCode({
+          projectId: selectedProjectId,
+          filePath: targetPath,
+          code: sandboxRunCode,
+          language: sandboxRunLanguage,
+        });
+        setSandboxRunResult(res.result);
+      } else {
+        setBanner({ kind: 'success', text: `Saved ${targetPath} in isolated sandbox.` });
+      }
+    } catch (err: any) {
+      setBanner({ kind: 'error', text: err?.message || 'Sandbox execution failed.' });
+    } finally {
+      setRunningSandboxCode(false);
     }
   };
 
@@ -782,31 +949,6 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
     );
   };
 
-  if (!isAdmin) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-12">
-        <div className="bg-[#111118] border border-amber-500/30 rounded-2xl p-8 text-center space-y-4 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto">
-            <KeyRound className="w-6 h-6 text-amber-400" />
-          </div>
-          <h2 className="text-lg font-semibold text-zinc-100 font-solar tracking-wide">
-            Owner Admin Required for Zaric Self-Update Forge, Domains &amp; Clouds
-          </h2>
-          <p className="text-xs text-zinc-400 max-w-lg mx-auto leading-relaxed">
-            Unlock Admin Mode to chat with Zaric about architecture, rebuild any area of Zaric, launch hosted domains, provision cloud stacks, and generate software projects.
-          </p>
-          <button
-            onClick={onRequireAdmin}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition cursor-pointer"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Sign In / Unlock Admin Mode</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const renderFormattedChatText = (text: string) => {
     const parts = text.split(/(```[\s\S]*?```)/g);
     return parts.map((part, idx) => {
@@ -858,7 +1000,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
     files.some(f => f.path.toLowerCase().endsWith('.html'));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-4 space-y-4">
+    <div className="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 space-y-4 overflow-x-hidden min-w-0">
       {/* Header Control Bar */}
       <div className="bg-[#111118] border border-[#232331] rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 shadow-md">
         <div className="flex items-start gap-3">
@@ -868,12 +1010,16 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm font-semibold text-zinc-100 font-solar tracking-wide">
-                Zaric Self-Update Forge, Domains &amp; Clouds
+                {isAdmin
+                  ? 'Zaric Self-Update Forge, Domains & Clouds'
+                  : 'Live Code, Software Forge, Domains & Clouds'}
               </h2>
               <span className="text-[11px] text-emerald-400 font-medium">
-                Admin Active · Chat &amp; Live Code Ready
+                {isAdmin
+                  ? 'Admin Active · Chat & Live Code Ready'
+                  : 'Sandbox Forge, Hosted Domains & Cloud Workspaces'}
               </span>
-              {onOpenPhoneSync && (
+              {isAdmin && onOpenPhoneSync && (
                 <button
                   type="button"
                   onClick={onOpenPhoneSync}
@@ -887,7 +1033,9 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
               )}
             </div>
             <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-              Talk naturally just like Chat, or ask Zaric to rebuild any area, host live domains, provision clouds, and ship multi-file software.
+              {isAdmin
+                ? 'Talk naturally just like Chat, or ask Zaric to rebuild any area, host live domains, provision clouds, and ship multi-file software.'
+                : 'Generate multi-file apps in isolated workspaces, host live web domains, and manage cloud stacks & environment variables.'}
             </p>
           </div>
         </div>
@@ -895,20 +1043,22 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Primary Mode Switch */}
           <div className="inline-flex flex-wrap rounded-xl bg-[#09090e] border border-[#252536] p-1 gap-1">
-            <button
-              onClick={() => setStudioTab('app_source')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                studioTab === 'app_source'
-                  ? 'bg-amber-500 text-black font-semibold'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              Rebuild Zaric Areas
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setStudioTab('app_source')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  effectiveTab === 'app_source'
+                    ? 'bg-amber-500 text-black font-semibold'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Rebuild Zaric Areas
+              </button>
+            )}
             <button
               onClick={() => setStudioTab('sandbox')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                studioTab === 'sandbox'
+                effectiveTab === 'sandbox'
                   ? 'bg-amber-500 text-black font-semibold'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
@@ -918,7 +1068,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
             <button
               onClick={() => setStudioTab('domains')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
-                studioTab === 'domains'
+                effectiveTab === 'domains'
                   ? 'bg-amber-500 text-black font-semibold'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
@@ -929,7 +1079,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
             <button
               onClick={() => setStudioTab('clouds')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
-                studioTab === 'clouds'
+                effectiveTab === 'clouds'
                   ? 'bg-amber-500 text-black font-semibold'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
@@ -939,22 +1089,47 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
             </button>
           </div>
 
-          {(studioTab === 'app_source' || studioTab === 'sandbox') && (
-            <button
-              onClick={() => setAutoApply(prev => !prev)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
-                autoApply
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                  : 'bg-[#181825] border-[#2b2b3f] text-zinc-400 hover:text-zinc-200'
-              }`}
-              title="When ON, Ra writes and verifies code updates immediately from your command (with 1-click rollback)"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>{autoApply ? 'Direct Apply: ON' : 'Review Diff First'}</span>
-            </button>
+          {(effectiveTab === 'app_source' || effectiveTab === 'sandbox') && (
+            <>
+              <button
+                onClick={() => setAutoApply(prev => !prev)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                  autoApply
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                    : 'bg-[#181825] border-[#2b2b3f] text-zinc-400 hover:text-zinc-200'
+                }`}
+                title="When ON, Zaric writes and verifies code updates immediately from your command (with 1-click rollback)"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>{autoApply ? 'Direct Apply: ON' : 'Review Diff First'}</span>
+              </button>
+
+              <button
+                onClick={() => setTestUntilWorking(prev => !prev)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                  testUntilWorking
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-[#181825] border-[#2b2b3f] text-zinc-400 hover:text-zinc-200'
+                }`}
+                title="Iteratively tests TypeScript, unit test suite, and Vite production build (repairing up to 3 times) before keeping any update"
+              >
+                <FlaskConical className="w-3.5 h-3.5" />
+                <span>{testUntilWorking ? 'Test Until Working: ON' : 'Test Gate: OFF'}</span>
+              </button>
+
+              <button
+                onClick={handleRevertToLastStable}
+                disabled={revertingStable}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-950/50 hover:bg-amber-900/60 border border-amber-500/45 text-amber-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                title="Restore the previously verified working snapshot if a recent update looks unstable"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${revertingStable ? 'animate-spin' : ''}`} />
+                <span>{revertingStable ? 'Reverting...' : 'Revert to Last Stable'}</span>
+              </button>
+            </>
           )}
 
-          {studioTab === 'app_source' && (
+          {isAdmin && effectiveTab === 'app_source' && (
             <>
               <button
                 onClick={() => setAutoDeploy(prev => !prev)}
@@ -1000,14 +1175,39 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
             </button>
           )}
 
-          <button
-            onClick={handleRunTypeCheck}
-            disabled={typeChecking}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#181825] hover:bg-[#222234] border border-[#2b2b3f] text-zinc-200 text-xs transition cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${typeChecking ? 'animate-spin' : ''}`} />
-            <span>{typeChecking ? 'Checking...' : 'Type Check'}</span>
-          </button>
+          {(effectiveTab === 'sandbox' || isAdmin) && (
+            <button
+              onClick={() => setShowSandboxRunner(true)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-medium transition cursor-pointer"
+              title="Write and run JS/HTML in Zaric's isolated V8 sandbox"
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              <span>Run in Sandbox</span>
+            </button>
+          )}
+
+          {isAdmin && (
+            <>
+              <button
+                onClick={handleScanAndRepairApp}
+                disabled={scanningAndRepairing}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/50 border border-emerald-700/60 text-emerald-300 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                title="Run real-time diagnostic scan & automated repair across endpoints"
+              >
+                <ScanSearch className={`w-3.5 h-3.5 ${scanningAndRepairing ? 'animate-pulse' : ''}`} />
+                <span>{scanningAndRepairing ? 'Scanning...' : 'Scan & Repair App'}</span>
+              </button>
+
+              <button
+                onClick={handleRunTypeCheck}
+                disabled={typeChecking}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#181825] hover:bg-[#222234] border border-[#2b2b3f] text-zinc-200 text-xs transition cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${typeChecking ? 'animate-spin' : ''}`} />
+                <span>{typeChecking ? 'Checking...' : 'Type Check'}</span>
+              </button>
+            </>
+          )}
 
           {(studioTab === 'app_source' || studioTab === 'sandbox') && (
             <button
@@ -1160,7 +1360,9 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
                     className="w-full bg-[#09090e] border border-[#262638] rounded-xl px-3 py-2 text-xs text-zinc-100 outline-none"
                   >
                     <option value="project">Software / Site Project</option>
-                    <option value="ra_area">Recreate Ra Area</option>
+                    {isAdmin && areas.length > 0 && (
+                      <option value="ra_area">Recreate Ra Area</option>
+                    )}
                   </select>
                 </div>
 
@@ -1532,10 +1734,10 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
       {/* ================================================================ */}
       {/* TAB 3 & 4: REBUILD RA AREAS OR UNIVERSAL SOFTWARE FORGE           */}
       {/* ================================================================ */}
-      {(studioTab === 'app_source' || studioTab === 'sandbox') && (
+      {(effectiveTab === 'app_source' || effectiveTab === 'sandbox') && (
         <>
           {/* Area Rebuilder Selector when in app_source */}
-          {studioTab === 'app_source' && areas.length > 0 && (
+          {isAdmin && effectiveTab === 'app_source' && areas.length > 0 && (
             <div className="bg-[#111118] border border-[#232331] rounded-2xl p-3 space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-zinc-300">
@@ -1635,7 +1837,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
           {/* Main Split Studio */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left: Conversational Prompt & File Pinning (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col bg-[#111118] border border-[#232331] rounded-2xl overflow-hidden min-h-[540px] max-h-[75vh]">
+            <div className="lg:col-span-7 min-w-0 flex flex-col bg-[#111118] border border-[#232331] rounded-2xl overflow-hidden min-h-[420px] lg:min-h-[540px] lg:max-h-[75vh]">
               {/* Target Files Picker Bar */}
               <div className="border-b border-[#232331] bg-[#0d0d14] px-4 py-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -1891,7 +2093,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
             </div>
 
             {/* Right: Staged Code Batches, Diffs, Verification & Rollback (5 cols) */}
-            <div className="lg:col-span-5 space-y-3">
+            <div className="lg:col-span-5 min-w-0 space-y-3">
               <div className="bg-[#111118] border border-[#232331] rounded-2xl p-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-400" />
@@ -1902,7 +2104,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
                 <span className="text-[11px] font-mono text-zinc-400">{batches.length} total</span>
               </div>
 
-              <div className="space-y-3 max-h-[68vh] overflow-y-auto pr-0.5">
+              <div className="space-y-3 lg:max-h-[68vh] lg:overflow-y-auto overscroll-contain pr-0.5">
                 {batches.length === 0 ? (
                   <div className="bg-[#111118] border border-[#232331] rounded-2xl p-8 text-center text-xs text-zinc-500 space-y-2">
                     <FileCode2 className="w-6 h-6 text-zinc-600 mx-auto" />
@@ -2044,6 +2246,39 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
                                 {batch.typeCheckResult.output}
                               </pre>
                             )}
+
+                            {batch.testVerification && (
+                              <div
+                                className={`rounded-lg border p-2.5 text-[11px] space-y-1.5 ${
+                                  batch.testVerification.passed
+                                    ? 'bg-emerald-950/25 border-emerald-700/45 text-emerald-200'
+                                    : 'bg-red-950/25 border-red-700/45 text-red-200'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2 font-semibold">
+                                  <span>
+                                    Test-Until-Working Verification ({batch.testVerification.attempts}/
+                                    {batch.testVerification.maxAttempts} attempts)
+                                  </span>
+                                  <span className="font-mono text-[10px]">
+                                    {batch.testVerification.durationMs}ms
+                                  </span>
+                                </div>
+                                <div className="opacity-90">{batch.testVerification.message}</div>
+                                {batch.testVerification.history?.length > 0 && (
+                                  <div className="space-y-0.5 pt-1 border-t border-white/10 font-mono text-[10px]">
+                                    {batch.testVerification.history.map((att, idx) => (
+                                      <div key={idx} className="flex items-center justify-between gap-2">
+                                        <span className="truncate">
+                                          #{att.attempt} [{att.stage}] {att.summary}
+                                        </span>
+                                        <span>{att.passed ? 'PASS' : 'FAIL'}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -2063,6 +2298,15 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
                                   Reject
                                 </button>
                                 <button
+                                  onClick={() => handleTestAndApplyBatch(batch.id)}
+                                  disabled={isBusy}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                                  title="Run TypeScript + full test suite + Vite build loop until passing before applying"
+                                >
+                                  <FlaskConical className="w-3 h-3" />
+                                  <span>{isBusy ? 'Testing...' : 'Test Loop & Update'}</span>
+                                </button>
+                                <button
                                   onClick={() => handleApplyBatch(batch.id)}
                                   disabled={isBusy}
                                   className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-[11px] cursor-pointer disabled:opacity-50"
@@ -2073,14 +2317,24 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
                             )}
 
                             {batch.status === 'failed_check' && (
-                              <button
-                                onClick={() => handleAutoFixBatch(batch.id)}
-                                disabled={isBusy}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-[11px] cursor-pointer disabled:opacity-50"
-                              >
-                                <Wrench className="w-3 h-3" />
-                                <span>{isBusy ? 'Repairing...' : 'Let Zaric Auto-Fix Errors'}</span>
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => handleTestAndApplyBatch(batch.id)}
+                                  disabled={isBusy}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                                >
+                                  <FlaskConical className="w-3 h-3" />
+                                  <span>{isBusy ? 'Testing...' : 'Test Loop & Update'}</span>
+                                </button>
+                                <button
+                                  onClick={() => handleAutoFixBatch(batch.id)}
+                                  disabled={isBusy}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                                >
+                                  <Wrench className="w-3 h-3" />
+                                  <span>{isBusy ? 'Repairing...' : 'Let Zaric Auto-Fix Errors'}</span>
+                                </button>
+                              </>
                             )}
 
                             {batch.status === 'applied' && (
@@ -2115,7 +2369,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
 
       {/* New Project Modal */}
       {showNewProjectModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#05050a]/90 flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateProject}
             className="bg-[#111118] border border-[#2a2a3b] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
@@ -2188,7 +2442,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
 
       {/* Inspect File Modal */}
       {inspectedFile && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#05050a]/90 flex items-center justify-center p-4">
           <div className="bg-[#111118] border border-[#2a2a3b] rounded-2xl max-w-3xl w-full p-4 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between pb-2 border-b border-[#232331]">
               <span className="font-mono text-xs font-semibold text-amber-300">
@@ -2210,7 +2464,7 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
 
       {/* Live Multi-File Preview Modal */}
       {previewFrame && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#05050a]/92 flex items-center justify-center p-4">
           <div className="bg-[#111118] border border-[#2a2a3b] rounded-2xl max-w-5xl w-full h-[82vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[#232331] bg-[#0c0c14]">
               <div className="flex items-center gap-2 text-xs min-w-0">
@@ -2241,6 +2495,144 @@ export const SelfArchitectView: React.FC<SelfArchitectViewProps> = ({
               src={previewFrame.url}
               className="flex-1 w-full bg-white border-0"
             />
+          </div>
+        </div>
+      )}
+
+      {/* Isolated Sandbox Writer & V8 Runner Modal */}
+      {showSandboxRunner && (
+        <div className="fixed inset-0 z-50 bg-[#05050a]/92 flex items-center justify-center p-4">
+          <div className="bg-[#111118] border border-[#2a2a3b] rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#232331] bg-[#0c0c14]">
+              <div className="flex items-center gap-2 text-xs">
+                <Terminal className="w-4 h-4 text-amber-400" />
+                <span className="font-semibold text-zinc-100">
+                  Zaric Isolated Sandbox Writer &amp; Runner ({selectedProjectId})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSandboxRunner(false)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-5 space-y-1">
+                  <label className="block text-[10px] font-mono text-zinc-400 uppercase">
+                    Sandbox File Path
+                  </label>
+                  <input
+                    type="text"
+                    value={sandboxRunFilePath}
+                    onChange={e => setSandboxRunFilePath(e.target.value)}
+                    placeholder="sandbox_probe.js"
+                    className="w-full bg-[#09090e] border border-[#262638] rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 outline-none focus:border-amber-500/50"
+                  />
+                </div>
+                <div className="sm:col-span-3 space-y-1">
+                  <label className="block text-[10px] font-mono text-zinc-400 uppercase">
+                    Runtime Mode
+                  </label>
+                  <select
+                    value={sandboxRunLanguage}
+                    onChange={e => {
+                      const nextLang = e.target.value === 'html' ? 'html' : 'js';
+                      setSandboxRunLanguage(nextLang);
+                      if (nextLang === 'html' && sandboxRunFilePath.endsWith('.js')) {
+                        setSandboxRunFilePath('sandbox_preview.html');
+                      } else if (nextLang === 'js' && sandboxRunFilePath.endsWith('.html')) {
+                        setSandboxRunFilePath('sandbox_probe.js');
+                      }
+                    }}
+                    className="w-full bg-[#09090e] border border-[#262638] rounded-lg px-3 py-2 text-xs text-zinc-100 outline-none"
+                  >
+                    <option value="js">JavaScript (V8 VM · 3s limit)</option>
+                    <option value="html">HTML Preview (Sandboxed Frame)</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveAndRunSandbox(false)}
+                    disabled={runningSandboxCode}
+                    className="px-3 py-2 rounded-lg bg-[#181825] hover:bg-[#222234] border border-[#2b2b3f] text-xs text-zinc-200 cursor-pointer disabled:opacity-50"
+                  >
+                    Save Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveAndRunSandbox(true)}
+                    disabled={runningSandboxCode}
+                    className="flex-1 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>{runningSandboxCode ? 'Running...' : 'Save & Execute'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                rows={10}
+                value={sandboxRunCode}
+                onChange={e => setSandboxRunCode(e.target.value)}
+                spellCheck={false}
+                className="w-full bg-[#07070c] border border-[#242436] rounded-xl p-3 font-mono text-xs text-zinc-100 outline-none focus:border-amber-500/50"
+              />
+
+              {sandboxRunResult && (
+                <div className="rounded-xl bg-[#09090e] border border-[#232331] p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                    <span className={sandboxRunResult.ok ? 'text-emerald-400 font-semibold' : 'text-red-400 font-semibold'}>
+                      <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
+                      {sandboxRunResult.ok ? 'Sandbox Execution Succeeded' : 'Sandbox Execution Failed'}
+                    </span>
+                    <span className="text-zinc-400 tabular-nums">
+                      {sandboxRunResult.language.toUpperCase()} · {sandboxRunResult.durationMs}ms · {sandboxRunResult.filePath}
+                    </span>
+                  </div>
+
+                  {sandboxRunResult.stdout && (
+                    <div>
+                      <div className="text-[10px] font-mono uppercase text-zinc-400 mb-1">Stdout</div>
+                      <pre className="text-[11px] font-mono text-emerald-200 bg-black/50 rounded-lg p-2.5 overflow-x-auto whitespace-pre-wrap">
+                        {sandboxRunResult.stdout}
+                      </pre>
+                    </div>
+                  )}
+
+                  {sandboxRunResult.returnValuePreview && (
+                    <div>
+                      <div className="text-[10px] font-mono uppercase text-zinc-400 mb-1">Return Value</div>
+                      <pre className="text-[11px] font-mono text-amber-200 bg-black/50 rounded-lg p-2.5 overflow-x-auto whitespace-pre-wrap">
+                        {sandboxRunResult.returnValuePreview}
+                      </pre>
+                    </div>
+                  )}
+
+                  {sandboxRunResult.stderr && (
+                    <div>
+                      <div className="text-[10px] font-mono uppercase text-red-400 mb-1">Stderr</div>
+                      <pre className="text-[11px] font-mono text-red-200 bg-red-950/30 rounded-lg p-2.5 overflow-x-auto whitespace-pre-wrap">
+                        {sandboxRunResult.stderr}
+                      </pre>
+                    </div>
+                  )}
+
+                  {sandboxRunResult.htmlPreview && (
+                    <iframe
+                      title="Sandbox HTML Output"
+                      sandbox=""
+                      srcDoc={sandboxRunResult.htmlPreview}
+                      className="w-full h-56 rounded-lg bg-white border border-[#232331]"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
