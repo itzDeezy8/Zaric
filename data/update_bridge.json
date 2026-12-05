@@ -4,6 +4,42 @@
   "sovereigntyMode": false,
   "logs": [
     {
+      "id": "br-1796474671918-celid",
+      "timestamp": "2026-12-05T12:44:31.918Z",
+      "direction": "outbound",
+      "type": "memory",
+      "target": "ra-peer",
+      "status": "error",
+      "bytesWritten": 1284,
+      "rolledBack": false,
+      "summary": "Dispatched peer request to RA (404)",
+      "logExcerpt": "{\"error\":\"API endpoint not found: POST /api/bridge/apply-update\"}"
+    },
+    {
+      "id": "br-1796474275009-zbmob",
+      "timestamp": "2026-12-05T12:37:55.009Z",
+      "direction": "outbound",
+      "type": "memory",
+      "target": "ra-peer",
+      "status": "error",
+      "bytesWritten": 1189,
+      "rolledBack": false,
+      "summary": "Dispatched peer request to RA (404)",
+      "logExcerpt": "{\"error\":\"API endpoint not found: POST /api/bridge/apply-update\"}"
+    },
+    {
+      "id": "br-1796474124766-6wxdz",
+      "timestamp": "2026-12-05T12:35:24.766Z",
+      "direction": "outbound",
+      "type": "memory",
+      "target": "ra-peer",
+      "status": "error",
+      "bytesWritten": 1073,
+      "rolledBack": false,
+      "summary": "Dispatched peer request to RA (404)",
+      "logExcerpt": "{\"error\":\"API endpoint not found: POST /api/bridge/apply-update\"}"
+    },
+    {
       "id": "br-1796473381378-443ox",
       "timestamp": "2026-12-05T12:23:01.378Z",
       "direction": "outbound",
@@ -232,5 +268,5 @@
       "logExcerpt": "{\"error\":\"API endpoint not found: POST /api/bridge/apply-update\"}"
     }
   ],
-  "updatedAt": "2026-12-05T12:23:16.485Z"
+  "updatedAt": "2026-12-05T12:45:11.230Z"
 }

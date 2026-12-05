@@ -315,18 +315,6 @@ export class RaStorageEngine {
             apiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
           },
           {
-            provider: 'openai',
-            enabled: true,
-            modelId: 'gpt-4o',
-            apiKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
-          },
-          {
-            provider: 'anthropic',
-            enabled: true,
-            modelId: 'claude-3-7-sonnet-20250219',
-            apiKeyConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
-          },
-          {
             provider: 'local',
             enabled: true,
             modelId: 'llama3.2:latest',
@@ -1242,21 +1230,19 @@ export class RaStorageEngine {
   }
 
   public getProviderConfigs(): ProviderConfig[] {
-    return this.data.settings.providers.map(p => ({
-      ...p,
-      modelId:
-        p.provider === 'gemini' && (p.modelId === 'gemini-3.8-flash' || p.modelId === 'gemini-flash-latest')
-          ? 'gemini-4-hydrogen'
-          : p.modelId,
-      // Check live env vars as well
-      apiKeyConfigured: p.provider === 'gemini'
-        ? Boolean(process.env.GEMINI_API_KEY)
-        : p.provider === 'openai'
-        ? Boolean(process.env.OPENAI_API_KEY)
-        : p.provider === 'anthropic'
-        ? Boolean(process.env.ANTHROPIC_API_KEY)
-        : true,
-    }));
+    return this.data.settings.providers
+      .filter(p => p.provider === 'core' || p.provider === 'gemini' || p.provider === 'local')
+      .map(p => ({
+        ...p,
+        modelId:
+          p.provider === 'gemini' && (p.modelId === 'gemini-3.8-flash' || p.modelId === 'gemini-flash-latest')
+            ? 'gemini-4-hydrogen'
+            : p.modelId,
+        // Check live env vars as well
+        apiKeyConfigured: p.provider === 'gemini'
+          ? Boolean(process.env.GEMINI_API_KEY)
+          : true,
+      }));
   }
 
   public updateProviderConfig(provider: ProviderType, updates: Partial<ProviderConfig>): ProviderConfig | null {

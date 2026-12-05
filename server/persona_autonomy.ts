@@ -3,7 +3,8 @@ import path from 'path';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { db } from './db.ts';
 import { bookSeries } from './book_series.ts';
-import { raWorldBridge, ALLOWED_COBUILD_KINDS, type RaCoBuildKind } from './ra_world_bridge.ts';
+import { raWorldBridge, ALLOWED_COBUILD_KINDS } from './ra_world_bridge.ts';
+import type { RaCoBuildKind } from './ra_world_bridge.ts';
 import { geminiQuotaGuard } from './gemini_quota.ts';
 import type {
   MemoryItem,

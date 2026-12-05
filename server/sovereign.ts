@@ -165,10 +165,8 @@ PORT=3000
 NODE_ENV=production
 APP_URL=${cleanServerUrl}
 
-# AI Providers (use Gemini, OpenAI, Anthropic, or Local Ollama)
+# AI Providers (use Gemini or Local Ollama)
 GEMINI_API_KEY=
-OPENAI_API_KEY=
-ANTHROPIC_API_KEY=
 RA_LOCAL_MODEL_URL=
 
 # Owner Security & Sovereign Lock
@@ -183,10 +181,8 @@ RA_BRIDGE_SHARED_SECRET=
 RA_PEER_WEBHOOK_URL=https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app
 RA_PEER_API_TOKEN=
 
-# Optional Maps & Payments
+# Optional Maps
 VITE_GOOGLE_MAPS_API_KEY=
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
 `;
 
   const updaterConfig = {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastPersistedAt": "2026-12-05T12:26:35.968Z",
+  "lastPersistedAt": "2026-12-05T12:46:29.569Z",
   "identity": {
     "activeVersion": 3,
     "versions": [
@@ -5110,6 +5110,222 @@
   ],
   "auditLogs": [
     {
+      "id": "audit-1796474789569-1m4z",
+      "timestamp": "2026-12-05T12:46:29.569Z",
+      "category": "system",
+      "action": "DELETE_CONVERSATION",
+      "details": "Deleted conversation session conv-1796474789561",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474789561-uai2",
+      "timestamp": "2026-12-05T12:46:29.561Z",
+      "category": "system",
+      "action": "CREATE_CONVERSATION",
+      "details": "Created conversation conv-1796474789561",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474789561-6rr2",
+      "timestamp": "2026-12-05T12:46:29.561Z",
+      "category": "tool_execution",
+      "action": "TOOL_APPROVAL_REQUIRED",
+      "details": "Blocked execution of 'propose_file_change' awaiting operator approval.",
+      "actor": "ra",
+      "success": false
+    },
+    {
+      "id": "audit-1796474789274-g9r1",
+      "timestamp": "2026-12-05T12:46:29.274Z",
+      "category": "memory_action",
+      "action": "DELETE_MEMORY",
+      "details": "Deleted memory mem-1796474789268-yj49",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474789268-type",
+      "timestamp": "2026-12-05T12:46:29.268Z",
+      "category": "memory_action",
+      "action": "ADD_MEMORY",
+      "details": "Added memory [user_fact] (Approved: true): \"Operator confidential code is SecretKey_1796474789...\"",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474789264-4i8x",
+      "timestamp": "2026-12-05T12:46:29.264Z",
+      "category": "system",
+      "action": "DELETE_CONVERSATION",
+      "details": "Deleted conversation session conv-1796474789252",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474789252-tlas",
+      "timestamp": "2026-12-05T12:46:29.252Z",
+      "category": "system",
+      "action": "CREATE_CONVERSATION",
+      "details": "Created conversation conv-1796474789252",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474788776-t3lu",
+      "timestamp": "2026-12-05T12:46:28.776Z",
+      "category": "system",
+      "action": "DATABASE_LOADED",
+      "details": "Loaded Zaric database from disk: 14 memories, 57 sessions.",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709679-rkev",
+      "timestamp": "2026-12-05T12:45:09.679Z",
+      "category": "system",
+      "action": "DELETE_CONVERSATION",
+      "details": "Deleted conversation session conv-1796474709673",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709673-svct",
+      "timestamp": "2026-12-05T12:45:09.673Z",
+      "category": "system",
+      "action": "CREATE_CONVERSATION",
+      "details": "Created conversation conv-1796474709673",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709673-y91x",
+      "timestamp": "2026-12-05T12:45:09.673Z",
+      "category": "tool_execution",
+      "action": "TOOL_APPROVAL_REQUIRED",
+      "details": "Blocked execution of 'propose_file_change' awaiting operator approval.",
+      "actor": "ra",
+      "success": false
+    },
+    {
+      "id": "audit-1796474709608-bj7h",
+      "timestamp": "2026-12-05T12:45:09.608Z",
+      "category": "memory_action",
+      "action": "DELETE_MEMORY",
+      "details": "Deleted memory mem-1796474709603-1n55",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709603-d2r0",
+      "timestamp": "2026-12-05T12:45:09.603Z",
+      "category": "memory_action",
+      "action": "ADD_MEMORY",
+      "details": "Added memory [user_fact] (Approved: true): \"Operator confidential code is SecretKey_1796474709...\"",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709600-2wck",
+      "timestamp": "2026-12-05T12:45:09.600Z",
+      "category": "system",
+      "action": "DELETE_CONVERSATION",
+      "details": "Deleted conversation session conv-1796474709589",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709590-if4v",
+      "timestamp": "2026-12-05T12:45:09.590Z",
+      "category": "system",
+      "action": "CREATE_CONVERSATION",
+      "details": "Created conversation conv-1796474709589",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474709453-nt69",
+      "timestamp": "2026-12-05T12:45:09.453Z",
+      "category": "system",
+      "action": "DATABASE_LOADED",
+      "details": "Loaded Zaric database from disk: 14 memories, 57 sessions.",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315885-91dl",
+      "timestamp": "2026-12-05T12:38:35.885Z",
+      "category": "system",
+      "action": "DELETE_CONVERSATION",
+      "details": "Deleted conversation session conv-1796474315879",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315879-g359",
+      "timestamp": "2026-12-05T12:38:35.879Z",
+      "category": "system",
+      "action": "CREATE_CONVERSATION",
+      "details": "Created conversation conv-1796474315879",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315879-a48w",
+      "timestamp": "2026-12-05T12:38:35.879Z",
+      "category": "tool_execution",
+      "action": "TOOL_APPROVAL_REQUIRED",
+      "details": "Blocked execution of 'propose_file_change' awaiting operator approval.",
+      "actor": "ra",
+      "success": false
+    },
+    {
+      "id": "audit-1796474315812-21wf",
+      "timestamp": "2026-12-05T12:38:35.812Z",
+      "category": "memory_action",
+      "action": "DELETE_MEMORY",
+      "details": "Deleted memory mem-1796474315807-tzxr",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315807-9dt0",
+      "timestamp": "2026-12-05T12:38:35.807Z",
+      "category": "memory_action",
+      "action": "ADD_MEMORY",
+      "details": "Added memory [user_fact] (Approved: true): \"Operator confidential code is SecretKey_1796474315...\"",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315803-o3d2",
+      "timestamp": "2026-12-05T12:38:35.803Z",
+      "category": "system",
+      "action": "DELETE_CONVERSATION",
+      "details": "Deleted conversation session conv-1796474315793",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315793-vtrm",
+      "timestamp": "2026-12-05T12:38:35.793Z",
+      "category": "system",
+      "action": "CREATE_CONVERSATION",
+      "details": "Created conversation conv-1796474315793",
+      "actor": "system",
+      "success": true
+    },
+    {
+      "id": "audit-1796474315587-awzv",
+      "timestamp": "2026-12-05T12:38:35.587Z",
+      "category": "system",
+      "action": "DATABASE_LOADED",
+      "details": "Loaded Zaric database from disk: 14 memories, 57 sessions.",
+      "actor": "system",
+      "success": true
+    },
+    {
       "id": "audit-1796473595968-npqf",
       "timestamp": "2026-12-05T12:26:35.968Z",
       "category": "system",
@@ -9390,222 +9606,6 @@
       "category": "system",
       "action": "DELETE_CONVERSATION",
       "details": "Deleted conversation session conv-1794235771241",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235771241-4cue",
-      "timestamp": "2026-11-09T14:49:31.241Z",
-      "category": "system",
-      "action": "CREATE_CONVERSATION",
-      "details": "Created conversation conv-1794235771241",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235771241-vqcx",
-      "timestamp": "2026-11-09T14:49:31.241Z",
-      "category": "tool_execution",
-      "action": "TOOL_APPROVAL_REQUIRED",
-      "details": "Blocked execution of 'propose_file_change' awaiting operator approval.",
-      "actor": "ra",
-      "success": false
-    },
-    {
-      "id": "audit-1794235771238-r79a",
-      "timestamp": "2026-11-09T14:49:31.238Z",
-      "category": "memory_action",
-      "action": "DELETE_MEMORY",
-      "details": "Deleted memory mem-1794235771236-35qt",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235771236-fpea",
-      "timestamp": "2026-11-09T14:49:31.236Z",
-      "category": "memory_action",
-      "action": "ADD_MEMORY",
-      "details": "Added memory [user_fact] (Approved: true): \"Operator confidential code is SecretKey_1794235771...\"",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235771234-e9r4",
-      "timestamp": "2026-11-09T14:49:31.234Z",
-      "category": "system",
-      "action": "DELETE_CONVERSATION",
-      "details": "Deleted conversation session conv-1794235771231",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235771231-0c2x",
-      "timestamp": "2026-11-09T14:49:31.231Z",
-      "category": "system",
-      "action": "CREATE_CONVERSATION",
-      "details": "Created conversation conv-1794235771231",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235771228-in3x",
-      "timestamp": "2026-11-09T14:49:31.228Z",
-      "category": "system",
-      "action": "DATABASE_LOADED",
-      "details": "Loaded database from disk: 4 memories, 15 sessions.",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624968-m5uh",
-      "timestamp": "2026-11-09T14:47:04.968Z",
-      "category": "system",
-      "action": "DELETE_CONVERSATION",
-      "details": "Deleted conversation session conv-1794235624966",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624966-7v4j",
-      "timestamp": "2026-11-09T14:47:04.966Z",
-      "category": "system",
-      "action": "CREATE_CONVERSATION",
-      "details": "Created conversation conv-1794235624966",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624966-y3xw",
-      "timestamp": "2026-11-09T14:47:04.966Z",
-      "category": "tool_execution",
-      "action": "TOOL_APPROVAL_REQUIRED",
-      "details": "Blocked execution of 'propose_file_change' awaiting operator approval.",
-      "actor": "ra",
-      "success": false
-    },
-    {
-      "id": "audit-1794235624965-zdp7",
-      "timestamp": "2026-11-09T14:47:04.965Z",
-      "category": "memory_action",
-      "action": "DELETE_MEMORY",
-      "details": "Deleted memory mem-1794235624963-br97",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624963-bb96",
-      "timestamp": "2026-11-09T14:47:04.963Z",
-      "category": "memory_action",
-      "action": "ADD_MEMORY",
-      "details": "Added memory [user_fact] (Approved: true): \"Operator confidential code is SecretKey_1794235624...\"",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624962-xbtf",
-      "timestamp": "2026-11-09T14:47:04.962Z",
-      "category": "system",
-      "action": "DELETE_CONVERSATION",
-      "details": "Deleted conversation session conv-1794235624959",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624959-t2lw",
-      "timestamp": "2026-11-09T14:47:04.959Z",
-      "category": "system",
-      "action": "CREATE_CONVERSATION",
-      "details": "Created conversation conv-1794235624959",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235624956-5rew",
-      "timestamp": "2026-11-09T14:47:04.956Z",
-      "category": "system",
-      "action": "DATABASE_LOADED",
-      "details": "Loaded database from disk: 4 memories, 15 sessions.",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235383286-wxyj",
-      "timestamp": "2026-11-09T14:43:03.286Z",
-      "category": "system",
-      "action": "DATABASE_LOADED",
-      "details": "Loaded database from disk: 4 memories, 15 sessions.",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235333418-vf5w",
-      "timestamp": "2026-11-09T14:42:13.418Z",
-      "category": "system",
-      "action": "CREATE_CONVERSATION",
-      "details": "Created conversation conv-1794235333418",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235329223-fo9e",
-      "timestamp": "2026-11-09T14:42:09.223Z",
-      "category": "system",
-      "action": "DATABASE_LOADED",
-      "details": "Loaded database from disk: 4 memories, 14 sessions.",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235273857-iab1",
-      "timestamp": "2026-11-09T14:41:13.857Z",
-      "category": "system",
-      "action": "DELETE_CONVERSATION",
-      "details": "Deleted conversation session conv-1794235273852",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235273852-96zt",
-      "timestamp": "2026-11-09T14:41:13.852Z",
-      "category": "system",
-      "action": "CREATE_CONVERSATION",
-      "details": "Created conversation conv-1794235273852",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235273852-m0g0",
-      "timestamp": "2026-11-09T14:41:13.852Z",
-      "category": "tool_execution",
-      "action": "TOOL_APPROVAL_REQUIRED",
-      "details": "Blocked execution of 'propose_file_change' awaiting operator approval.",
-      "actor": "ra",
-      "success": false
-    },
-    {
-      "id": "audit-1794235273850-vttz",
-      "timestamp": "2026-11-09T14:41:13.850Z",
-      "category": "memory_action",
-      "action": "DELETE_MEMORY",
-      "details": "Deleted memory mem-1794235273846-bjug",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235273846-r88u",
-      "timestamp": "2026-11-09T14:41:13.846Z",
-      "category": "memory_action",
-      "action": "ADD_MEMORY",
-      "details": "Added memory [user_fact] (Approved: true): \"Operator confidential code is SecretKey_1794235273...\"",
-      "actor": "system",
-      "success": true
-    },
-    {
-      "id": "audit-1794235273845-i5fl",
-      "timestamp": "2026-11-09T14:41:13.845Z",
-      "category": "system",
-      "action": "DELETE_CONVERSATION",
-      "details": "Deleted conversation session conv-1794235273839",
       "actor": "system",
       "success": true
     }

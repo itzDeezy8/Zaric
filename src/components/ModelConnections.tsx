@@ -116,20 +116,6 @@ export const ModelConnections: React.FC<ModelConnectionsProps> = ({
       color: 'border-amber-500/40 text-amber-400',
       privacyType: 'Dispatches query context to Google Gemini API (US endpoint)',
     },
-    openai: {
-      title: 'OpenAI Engine',
-      desc: 'Connects to OpenAI Chat Completions API with server-side configured secret (OPENAI_API_KEY).',
-      defaultModel: 'gpt-4o',
-      color: 'border-emerald-500/40 text-emerald-400',
-      privacyType: 'Dispatches query context to OpenAI API',
-    },
-    anthropic: {
-      title: 'Anthropic Claude',
-      desc: 'Connects to Anthropic Messages API with server-side configured secret (ANTHROPIC_API_KEY).',
-      defaultModel: 'claude-3-7-sonnet-20250219',
-      color: 'border-purple-500/40 text-purple-400',
-      privacyType: 'Dispatches query context to Anthropic API',
-    },
     local: {
       title: 'Local Inference Node (Ollama / LocalAI)',
       desc: 'Connects to local model endpoint on localhost or private network. 100% private, no cloud dispatch.',
@@ -181,7 +167,9 @@ export const ModelConnections: React.FC<ModelConnectionsProps> = ({
 
       {/* Provider Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {providers.map(p => {
+        {providers
+          .filter(p => p.provider === 'core' || p.provider === 'gemini' || p.provider === 'local')
+          .map(p => {
           const meta = providerMeta[p.provider];
           const test = testResults[p.provider];
           const isTesting = testingProvider === p.provider;

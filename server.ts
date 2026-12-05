@@ -85,12 +85,6 @@ import {
 import { selfArchitect } from './server/self_architect.ts';
 import { cloudDomainForge } from './server/cloud_domain_forge.ts';
 import { exportStandaloneSovereignBundle } from './server/sovereign.ts';
-import {
-  type CreditActor,
-  creditLedger,
-  InsufficientCreditsError,
-  verifyStripeWebhookSignature,
-} from './server/credits.ts';
 import type {
   AppPlatformTarget,
   BookUniverseCategory,
@@ -99,7 +93,6 @@ import type {
   BrainTrainingFocus,
   CloudProviderTarget,
   CreativeGenre,
-  CreditActionKey,
   GameEngineId,
   ProviderType,
   StudioCreationItem,
@@ -116,11 +109,8 @@ import {
   getUserCognitiveLogs,
   recordUserCognitiveLog,
 } from './src/db/users.ts';
-import {
-  ALLOWED_COBUILD_KINDS,
-  raWorldBridge,
-  type RaCoBuildKind,
-} from './server/ra_world_bridge.ts';
+import { ALLOWED_COBUILD_KINDS, raWorldBridge } from './server/ra_world_bridge.ts';
+import type { RaCoBuildKind } from './server/ra_world_bridge.ts';
 import {
   getLiveLibraryCatalog,
   renderStandaloneLibraryHtml,
@@ -135,20 +125,31 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const HOST = process.env.HOST?.trim() || '0.0.0.0';
+const parsedEnvPort = Number(process.env.PORT);
+const PORT =
+  Number.isInteger(parsedEnvPort) && parsedEnvPort > 0 && parsedEnvPort <= 65535
+    ? parsedEnvPort
+    : 3000;
 const SERVER_BOOT_ID = `boot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const SERVER_STARTED_AT = new Date().toISOString();
 let activeHttpServer: http.Server | null = null;
 let activeViteServer: any = null;
 let isRestartingServer = false;
 
-function getClientBuildInfo(): {
+type ClientBuildInfo = {
   mode: 'production' | 'development';
   bootId: string;
   startedAt: string;
   buildHash: string;
   clientEntrySrc: string | null;
-} {
+};
+let cachedClientBuildInfo: ClientBuildInfo | null = null;
+
+function getClientBuildInfo(): ClientBuildInfo {
+  if (cachedClientBuildInfo) {
+    return cachedClientBuildInfo;
+  }
   const isProduction = process.env.NODE_ENV === 'production';
   const distIndexPath = path.resolve(__dirname, 'dist', 'index.html');
   let buildHash = SERVER_BOOT_ID;
@@ -167,13 +168,14 @@ function getClientBuildInfo(): {
       // ignore dist read error
     }
   }
-  return {
+  cachedClientBuildInfo = {
     mode: isProduction ? 'production' : 'development',
     bootId: SERVER_BOOT_ID,
     startedAt: SERVER_STARTED_AT,
     buildHash,
     clientEntrySrc,
   };
+  return cachedClientBuildInfo;
 }
 
 async function triggerCleanServerRestart(): Promise<void> {
@@ -231,41 +233,37 @@ async function triggerCleanServerRestart(): Promise<void> {
   }
 }
 
-// Raw-body Stripe Webhook route must precede express.json() so HMAC signature matches raw payload
-app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim() || '';
-  const sigHeader = String(req.headers['stripe-signature'] || '');
-  if (!webhookSecret) {
-    return res.status(503).json({ error: 'STRIPE_WEBHOOK_SECRET is not configured on the server.' });
-  }
-  if (!verifyStripeWebhookSignature(req.body as Buffer, sigHeader, webhookSecret)) {
-    return res.status(400).json({ error: 'Invalid Stripe webhook signature.' });
-  }
+// ----------------------------------------------------
+// FAST CLOUD RUN STARTUP / LIVENESS / HEALTH ENDPOINTS
+// Registered before heavy middleware & body parsers for instant probe responses
+// ----------------------------------------------------
+const sendFastHealthResponse = (_req: express.Request, res: express.Response) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.status(200).json({
+    status: 'online',
+    system: 'Ra Autonomous Solar Core v2',
+    unityBridge: 'active',
+    activeModels: [
+      'gemini-3.1-flash-lite',
+      'gemini-4-hydrogen',
+      'gemini-3.5-transcribe',
+      'gemini-3.8-flash-lite-tts',
+      'zaric-procedural-synth',
+    ],
+    port: PORT,
+    serverTimestamp: new Date().toISOString(),
+    bootId: SERVER_BOOT_ID,
+    startedAt: SERVER_STARTED_AT,
+    version: '2.4.0',
+    clientBuild: getClientBuildInfo(),
+  });
+};
 
-  try {
-    const event = JSON.parse((req.body as Buffer).toString('utf8'));
-    if (event?.type === 'checkout.session.completed') {
-      const session = event.data?.object || {};
-      const accountId = String(session?.metadata?.accountId || '').trim();
-      const packId = String(session?.metadata?.packId || '').trim();
-      const credits = Number(session?.metadata?.credits || 0);
-      const amountCents = Number(session?.amount_total || 0);
-      if (accountId && credits > 0 && session?.payment_status === 'paid') {
-        creditLedger.fulfillStripePurchase({
-          sessionId: String(session.id),
-          accountId,
-          packId: packId || 'pack_custom',
-          credits,
-          amountCents,
-          customerEmail: session?.customer_details?.email || session?.customer_email || null,
-        });
-      }
-    }
-    return res.json({ received: true });
-  } catch (err: any) {
-    return res.status(400).json({ error: err?.message || 'Malformed webhook payload.' });
-  }
-});
+app.get('/api/health', sendFastHealthResponse);
+app.get('/healthz', sendFastHealthResponse);
+app.get('/health', sendFastHealthResponse);
+app.get('/_ah/health', sendFastHealthResponse);
 
 // Raw-body Real-Time Update Bridge webhook must precede express.json() so HMAC-SHA256 matches exact bytes
 app.post('/api/bridge/apply-update', express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
@@ -616,71 +614,6 @@ function ensureExternalConduitUnlocked(res: express.Response): boolean {
     return false;
   }
   return true;
-}
-
-async function resolveCreditActorFromRequest(req: express.Request): Promise<CreditActor> {
-  if (isMainAdminRequest(req)) {
-    return {
-      kind: 'main_admin',
-      accountId: 'owner:main_admin',
-      email: db.getOwnerEmail() || undefined,
-      name: 'Owner Admin',
-      unlimited: true,
-    };
-  }
-
-  const firebaseHeader = String(req.headers['x-firebase-token'] || '').trim();
-  if (firebaseHeader) {
-    try {
-      const decoded = await verifyFirebaseIdToken(firebaseHeader);
-      return creditLedger.resolveMemberOrGuestActor({
-        firebaseUser: {
-          uid: decoded.uid,
-          email: decoded.email,
-          name: decoded.name,
-          emailVerified: decoded.email_verified,
-        },
-      });
-    } catch {
-      // Fall back safely to signed guest token if Firebase JWT is stale
-    }
-  }
-
-  const guestToken = String(req.headers['x-ra-credit-token'] || '').trim();
-  return creditLedger.resolveMemberOrGuestActor({ guestToken });
-}
-
-async function enforceAiCredits(
-  req: express.Request,
-  res: express.Response,
-  actionKey: CreditActionKey,
-  description: string
-): Promise<{ ok: true; actor: CreditActor; charged: number } | { ok: false }> {
-  const actor = await resolveCreditActorFromRequest(req);
-  if (actor.guestToken) {
-    res.setHeader('X-Ra-Credit-Token', actor.guestToken);
-  }
-  if (actor.unlimited) {
-    return { ok: true, actor, charged: 0 };
-  }
-
-  try {
-    const result = creditLedger.chargeCredits(actor, actionKey, description);
-    return { ok: true, actor, charged: result.charged };
-  } catch (err: any) {
-    if (err instanceof InsufficientCreditsError) {
-      res.status(402).json({
-        error: err.message,
-        code: err.code,
-        actionKey: err.actionKey,
-        requiredCredits: err.requiredCredits,
-        remainingCredits: err.remainingCredits,
-      });
-      return { ok: false };
-    }
-    res.status(402).json({ error: err?.message || 'Credit verification failed.' });
-    return { ok: false };
-  }
 }
 
 // ----------------------------------------------------
@@ -1126,8 +1059,6 @@ app.get('/api/ra-pyramid/state', (_req, res) => {
 });
 
 app.post('/api/ra-pyramid/ask', async (req, res) => {
-  const creditCheck = await enforceAiCredits(req, res, 'chat', 'RA Pyramid Mind Ascent');
-  if (!creditCheck.ok) return;
   try {
     const { question, verifyWithWeb = true } = req.body || {};
     if (typeof question !== 'string' || !question.trim()) {
@@ -1181,262 +1112,6 @@ app.get('/api/ra-pyramid/stone/verify', (_req, res) => {
   const state = raPyramid.getState();
   const valid = raPyramid.verifyStoneIntegrity();
   return res.json({ success: true, valid, stoneCount: state.stoneLog.length });
-});
-
-// ----------------------------------------------------
-// 1B. NON-ADMIN CREDITS, STRIPE CHECKOUT & OWNER MONETIZATION
-// ----------------------------------------------------
-app.get('/api/credits/me', async (req, res) => {
-  try {
-    const actor = await resolveCreditActorFromRequest(req);
-    const wallet = creditLedger.getWalletState(actor);
-    if (wallet.guestToken) {
-      res.setHeader('X-Ra-Credit-Token', wallet.guestToken);
-    }
-    res.json({ success: true, wallet });
-  } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Could not load credit wallet.' });
-  }
-});
-
-app.post('/api/credits/checkout', async (req, res) => {
-  try {
-    const actor = await resolveCreditActorFromRequest(req);
-    if (actor.guestToken) {
-      res.setHeader('X-Ra-Credit-Token', actor.guestToken);
-    }
-    const { packId, returnUrl } = req.body || {};
-    const pack = creditLedger.getPackById(String(packId || ''));
-    if (!pack) {
-      return res.status(400).json({ error: 'Invalid credit pack selected.' });
-    }
-
-    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
-    if (!stripeKey) {
-      return res.status(503).json({
-        stripeConfigured: false,
-        error:
-          'Stripe payments are not enabled yet (STRIPE_SECRET_KEY missing in Secrets). Add STRIPE_SECRET_KEY in AI Studio Secrets or ask the Main Owner Admin to grant credits.',
-      });
-    }
-
-    const baseUrl =
-      typeof returnUrl === 'string' && returnUrl.startsWith('http')
-        ? returnUrl.split('?')[0]
-        : `${getRequestBaseUrl(req)}/`;
-
-    const params = new URLSearchParams();
-    params.set('mode', 'payment');
-    params.set('success_url', `${baseUrl}?checkout_session_id={CHECKOUT_SESSION_ID}`);
-    params.set('cancel_url', `${baseUrl}?checkout_cancelled=1`);
-    params.set('line_items[0][price_data][currency]', 'usd');
-    params.set('line_items[0][price_data][unit_amount]', String(pack.priceCents));
-    params.set('line_items[0][price_data][product_data][name]', `Ra AI — ${pack.name}`);
-    params.set('line_items[0][price_data][product_data][description]', pack.description);
-    params.set('line_items[0][quantity]', '1');
-    params.set('metadata[accountId]', actor.accountId);
-    params.set('metadata[packId]', pack.id);
-    params.set('metadata[credits]', String(pack.credits));
-    if (actor.email) {
-      params.set('customer_email', actor.email);
-    }
-
-    const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${stripeKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: params.toString(),
-    });
-    const stripeData = (await stripeRes.json()) as any;
-    if (!stripeRes.ok || !stripeData?.url) {
-      return res.status(502).json({
-        error: stripeData?.error?.message || 'Stripe failed to create checkout session.',
-      });
-    }
-
-    return res.json({
-      success: true,
-      stripeConfigured: true,
-      sessionId: stripeData.id,
-      url: stripeData.url,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Checkout initialization failed.' });
-  }
-});
-
-app.post('/api/credits/verify-checkout', async (req, res) => {
-  try {
-    const actor = await resolveCreditActorFromRequest(req);
-    const sessionId = String(req.body?.sessionId || '').trim();
-    if (!sessionId) {
-      return res.status(400).json({ error: 'Stripe Checkout session ID is required.' });
-    }
-
-    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
-    if (!stripeKey) {
-      return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not configured on the server.' });
-    }
-
-    const stripeRes = await fetch(
-      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
-      {
-        headers: { Authorization: `Bearer ${stripeKey}` },
-      }
-    );
-    const session = (await stripeRes.json()) as any;
-    if (!stripeRes.ok) {
-      return res.status(400).json({ error: session?.error?.message || 'Invalid Stripe checkout session.' });
-    }
-
-    if (session.payment_status !== 'paid' || session.status !== 'complete') {
-      return res.status(400).json({ error: 'Payment has not completed yet.' });
-    }
-
-    const targetAccountId = String(session?.metadata?.accountId || actor.accountId).trim();
-    if (targetAccountId !== actor.accountId && !actor.unlimited) {
-      return res.status(403).json({ error: 'Checkout session belongs to a different account.' });
-    }
-
-    const credits = Math.max(0, Math.trunc(Number(session?.metadata?.credits || 0)));
-    const packId = String(session?.metadata?.packId || 'pack_starter');
-    const amountCents = Math.max(0, Math.trunc(Number(session?.amount_total || 0)));
-
-    if (credits <= 0) {
-      return res.status(400).json({ error: 'Checkout session metadata missing credit pack amount.' });
-    }
-
-    const result = creditLedger.fulfillStripePurchase({
-      sessionId: session.id,
-      accountId: targetAccountId,
-      packId,
-      credits,
-      amountCents,
-      customerEmail: session?.customer_details?.email || session?.customer_email || actor.email,
-    });
-
-    const wallet = creditLedger.getWalletState(actor);
-    return res.json({
-      success: true,
-      alreadyFulfilled: result.alreadyFulfilled,
-      creditsAdded: result.alreadyFulfilled ? 0 : credits,
-      wallet,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to verify payment.' });
-  }
-});
-
-app.post('/api/credits/redeem', async (req, res) => {
-  try {
-    const actor = await resolveCreditActorFromRequest(req);
-    if (actor.guestToken) {
-      res.setHeader('X-Ra-Credit-Token', actor.guestToken);
-    }
-    const { code } = req.body || {};
-    const result = creditLedger.redeemCode(actor, String(code || ''));
-    const wallet = creditLedger.getWalletState(actor);
-    return res.json({ success: true, ...result, wallet });
-  } catch (err: any) {
-    return res.status(400).json({ error: err?.message || 'Could not redeem credit code.' });
-  }
-});
-
-app.post('/api/credits/request-topup', async (req, res) => {
-  try {
-    const actor = await resolveCreditActorFromRequest(req);
-    if (actor.guestToken) {
-      res.setHeader('X-Ra-Credit-Token', actor.guestToken);
-    }
-    const { packId, paymentMethod, paymentReference } = req.body || {};
-    const requestItem = creditLedger.submitTopUpRequest({
-      actor,
-      packId: String(packId || ''),
-      paymentMethod: String(paymentMethod || 'Direct Payment'),
-      paymentReference: String(paymentReference || ''),
-    });
-    const wallet = creditLedger.getWalletState(actor);
-    return res.json({ success: true, request: requestItem, wallet });
-  } catch (err: any) {
-    return res.status(400).json({ error: err?.message || 'Could not submit top-up request.' });
-  }
-});
-
-app.get('/api/credits/admin/overview', requireMainAdmin, (req, res) => {
-  res.json({ success: true, ...creditLedger.getAdminOverview() });
-});
-
-app.post('/api/credits/admin/grant', requireMainAdmin, (req, res) => {
-  try {
-    const { targetAccountOrEmail, creditsDelta, note } = req.body || {};
-    const result = creditLedger.adminGrantCredits({
-      targetAccountOrEmail: String(targetAccountOrEmail || ''),
-      creditsDelta: Number(creditsDelta),
-      note: typeof note === 'string' ? note : undefined,
-    });
-    db.logAudit(
-      'system',
-      'ADMIN_CREDIT_GRANT',
-      `Adjusted ${targetAccountOrEmail} by ${creditsDelta} credits`,
-      true,
-      'owner'
-    );
-    res.json({ success: true, ...result, overview: creditLedger.getAdminOverview() });
-  } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Failed to grant credits.' });
-  }
-});
-
-app.post('/api/credits/admin/redeem-codes', requireMainAdmin, (req, res) => {
-  try {
-    const { credits, priceCents, label } = req.body || {};
-    const entry = creditLedger.adminCreateRedeemCode({
-      credits: Number(credits),
-      priceCents: priceCents !== undefined ? Number(priceCents) : 0,
-      label: typeof label === 'string' ? label : undefined,
-    });
-    db.logAudit('system', 'ADMIN_CREATE_CODE', `Created redeem code ${entry.code} (+${entry.credits} cr)`, true, 'owner');
-    res.json({ success: true, entry, overview: creditLedger.getAdminOverview() });
-  } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Failed to create redeem code.' });
-  }
-});
-
-app.post('/api/credits/admin/topup-requests/:id/resolve', requireMainAdmin, (req, res) => {
-  try {
-    const approve = Boolean(req.body?.approve);
-    const requestItem = creditLedger.adminResolveTopUpRequest(req.params.id, approve);
-    db.logAudit(
-      'system',
-      'ADMIN_RESOLVE_TOPUP',
-      `${approve ? 'Approved' : 'Rejected'} top-up request ${req.params.id} (+${requestItem.credits} cr)`,
-      true,
-      'owner'
-    );
-    res.json({ success: true, request: requestItem, overview: creditLedger.getAdminOverview() });
-  } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Failed to resolve top-up request.' });
-  }
-});
-
-app.put('/api/credits/admin/config', requireMainAdmin, (req, res) => {
-  try {
-    const { billingEnabled, starterCreditsMember, starterCreditsGuest, actionCosts, packs, paymentMethods } = req.body || {};
-    const settings = creditLedger.adminUpdateConfig({
-      billingEnabled,
-      starterCreditsMember,
-      starterCreditsGuest,
-      actionCosts,
-      packs,
-      paymentMethods,
-    });
-    db.logAudit('system', 'ADMIN_CREDIT_CONFIG', 'Updated credit billing mode, pricing, payment methods, and packs', true, 'owner');
-    res.json({ success: true, settings, overview: creditLedger.getAdminOverview() });
-  } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Failed to update pricing config.' });
-  }
 });
 
 // ----------------------------------------------------
@@ -1623,9 +1298,6 @@ app.post('/api/chat', async (req, res) => {
     return res.status(400).json({ error: 'Message text, image, or document is required.' });
   }
 
-  const creditGate = await enforceAiCredits(req, res, 'chat', `Ra Chat turn (${taskMode})`);
-  if (!creditGate.ok) return;
-
   try {
     // 1. Get or create conversation session (supports both conversationId and external MCP session_id)
     const cleanSessionId = typeof session_id === 'string' && session_id.trim() ? session_id.trim() : '';
@@ -1756,10 +1428,6 @@ app.post('/api/chat', async (req, res) => {
       ? 'ra-solar-core-v2'
       : effectiveProvider === 'gemini'
       ? (geminiQuotaGuard.pickAvailableModel(['gemini-3.1-flash-lite', 'gemini-4-hydrogen']) || 'gemini-3.1-flash-lite')
-      : effectiveProvider === 'openai'
-      ? 'gpt-4o'
-      : effectiveProvider === 'anthropic'
-      ? 'claude-3-7-sonnet-20250219'
       : 'llama3.2:latest';
 
     const adapterRequest = {
@@ -1896,7 +1564,6 @@ app.post('/api/chat', async (req, res) => {
       brainTrace: completedTrace,
     });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'chat', err?.message || 'Chat error');
     db.logAudit('provider_query', 'CHAT_ERROR', `Chat generation failed on provider '${provider}': ${err.message}`, false, 'system');
     res.status(500).json({
       error: err.message,
@@ -1915,9 +1582,6 @@ app.post('/api/docs/analyze', async (req, res) => {
     });
   }
 
-  const creditGate = await enforceAiCredits(req, res, 'chat', `Document analysis (${mode || 'summary'})`);
-  if (!creditGate.ok) return;
-
   try {
     const result = await analyzeDocumentWithGemini({
       fileName: fileName.trim(),
@@ -1930,12 +1594,6 @@ app.post('/api/docs/analyze', async (req, res) => {
     });
     res.json(result);
   } catch (err: any) {
-    creditLedger.refundCredits(
-      creditGate.actor,
-      creditGate.charged,
-      'chat',
-      err?.message || 'Document analysis error'
-    );
     const mapped = mapGeminiErrorStatus(err);
     res.status(mapped.status).json({ error: mapped.message });
   }
@@ -2008,14 +1666,6 @@ app.post('/api/research/verify', async (req, res) => {
     return res.status(400).json({ error: 'Query or claim is required.' });
   }
 
-  const creditGate = await enforceAiCredits(
-    req,
-    res,
-    'research_verify',
-    `Research verify: ${String(query || claim).slice(0, 50)}`
-  );
-  if (!creditGate.ok) return;
-
   try {
     const report = await ResearchEngine.verifyResearch({
       query: query || claim,
@@ -2024,7 +1674,6 @@ app.post('/api/research/verify', async (req, res) => {
     });
     res.json({ success: true, report });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'research_verify', err?.message || 'Error');
     res.status(500).json({ error: err.message });
   }
 });
@@ -3565,8 +3214,6 @@ app.post('/api/book-series/chapters/batch-import', requireMainAdmin, async (req,
 });
 
 app.post('/api/book-series/chapters/draft', requireMainAdmin, async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'studio_build', 'Draft Book Chapter');
-  if (!creditGate.ok) return;
   try {
     const body = req.body || {};
     if (!body.title || !body.direction) {
@@ -3597,7 +3244,6 @@ app.post('/api/book-series/chapters/draft', requireMainAdmin, async (req, res) =
     );
     res.json({ success: true, bookSeries: result.state, chapter: result.chapter });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'studio_build', err?.message || 'Chapter draft error');
     const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
     res.status(status).json({ error: geminiQuotaGuard.formatReadableError(err, 'Chapter draft failed.') });
   }
@@ -3649,8 +3295,6 @@ app.delete('/api/book-series/chapters/:id/slots/:slotId', requireMainAdmin, (req
 });
 
 app.post('/api/book-series/chapters/:id/generate-art', requireMainAdmin, async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'image', 'Generate Book Illustration');
-  if (!creditGate.ok) return;
   try {
     const { slotId, customPrompt, aspectRatio, characterIds, outfitOverride, sceneryOverride } = req.body || {};
     if (!slotId) {
@@ -3667,7 +3311,6 @@ app.post('/api/book-series/chapters/:id/generate-art', requireMainAdmin, async (
     });
     res.json({ success: true, bookSeries: result.state, chapter: result.chapter, slot: result.slot });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'image', err?.message || 'Illustration error');
     const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
     res.status(status).json({
       error: geminiQuotaGuard.formatReadableError(err, 'Failed to generate illustration.'),
@@ -3783,8 +3426,6 @@ app.patch('/api/book-series/anchors/:id', (req, res) => {
 });
 
 app.post('/api/book-series/anchors/generate', async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'image', 'Character Continuity Portrait');
-  if (!creditGate.ok) return;
   try {
     const body = req.body || {};
     const result = await bookSeries.generateCharacterAnchorPortrait({
@@ -3811,7 +3452,6 @@ app.post('/api/book-series/anchors/generate', async (req, res) => {
       lockedAsCanonical: result.lockedAsCanonical,
     });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'image', err?.message || 'Character anchor generation error');
     const status = geminiQuotaGuard.isQuotaError(err) ? 429 : 500;
     res.status(status).json({
       error: geminiQuotaGuard.formatReadableError(err, 'Failed to generate character portrait.'),
@@ -5039,8 +4679,6 @@ app.post('/api/ai/transcribe', async (req, res) => {
 // ----------------------------------------------------
 app.post('/api/ai/music', async (req, res) => {
   const { prompt, mode } = req.body;
-  const creditGate = await enforceAiCredits(req, res, 'music', 'Soundtrack synthesis');
-  if (!creditGate.ok) return;
 
   const model = mode === 'pro' ? 'zaric-procedural-synth-pro' : 'zaric-procedural-synth';
   // Zero-dependency mathematical audio synthesis (generates a melodic 8-second 44.1kHz WAV track)
@@ -5092,23 +4730,8 @@ app.post('/api/ai/music', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// HEALTH CHECK (Used by Unity Editor Link Window & Cloud Run)
+// VERSION ENDPOINT (Health routes mounted early above for Cloud Run probes)
 // ----------------------------------------------------
-app.get('/api/health', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.json({
-    status: 'online',
-    system: 'Ra Autonomous Solar Core v2',
-    unityBridge: 'active',
-    activeModels: ['gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3.5-transcribe', 'gemini-3.8-flash-lite-tts', 'zaric-procedural-synth'],
-    serverTimestamp: new Date().toISOString(),
-    bootId: SERVER_BOOT_ID,
-    startedAt: SERVER_STARTED_AT,
-    version: '2.4.0',
-    clientBuild: getClientBuildInfo(),
-  });
-});
-
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.json({
@@ -5209,9 +4832,6 @@ app.get('/api/game-engines/kits', (req, res) => {
 });
 
 app.post('/api/game-engines/generate', async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'studio_build', 'Game engine script generation');
-  if (!creditGate.ok) return;
-
   try {
     const { engine = 'unity', prompt, includeRaBridge = false } = req.body || {};
     const validEngines: GameEngineId[] = ['unity', 'unreal', 'godot', 'threejs'];
@@ -5234,7 +4854,6 @@ app.post('/api/game-engines/generate', async (req, res) => {
 
     res.json({ success: true, script });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'studio_build', err?.message || 'Error');
     let msg = err?.message || 'Failed to generate game engine script.';
     let status = msg.includes('Describe the game mechanic') ? 400 : 500;
     try {
@@ -5599,9 +5218,6 @@ app.post('/api/creative/generate', async (req, res) => {
     return res.status(400).json({ error: 'Please enter a creative prompt or revision instruction.' });
   }
 
-  const creditGate = await enforceAiCredits(req, res, 'chat', `Creative studio draft (${genre})`);
-  if (!creditGate.ok) return;
-
   try {
     const result = await CreativeWritingEngine.generateDraft({
       genre,
@@ -5614,7 +5230,6 @@ app.post('/api/creative/generate', async (req, res) => {
     });
     res.json({ success: true, ...result });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'chat', err?.message || 'Error');
     res.status(500).json({ error: err.message });
   }
 });
@@ -6030,8 +5645,6 @@ app.post('/api/ai/speak', async (req, res) => {
 // Unified single-roundtrip Voice Turn: (optional Audio -> Transcribe) -> Chat -> Neural TTS
 app.post('/api/ai/voice-turn', async (req, res) => {
   const startTime = Date.now();
-  const creditGate = await enforceAiCredits(req, res, 'chat', 'Live Voice Turn');
-  if (!creditGate.ok) return;
   try {
     const {
       audio,
@@ -6221,7 +5834,6 @@ app.post('/api/ai/voice-turn', async (req, res) => {
       latencyMs: Date.now() - startTime,
     });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'chat', err?.message || 'Voice error');
     res.status(500).json({ error: err.message });
   }
 });
@@ -7123,8 +6735,6 @@ app.get('/api/create/items', (req, res) => {
 });
 
 app.post('/api/create/3d', async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'studio_build', '3D Model/Scene build');
-  if (!creditGate.ok) return;
   try {
     const { kind = '3d_model', prompt = '' } = req.body || {};
     const targetKind = kind === '3d_scene' ? '3d_scene' : '3d_model';
@@ -7134,7 +6744,6 @@ app.post('/api/create/3d', async (req, res) => {
     });
     res.json({ success: true, item });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'studio_build', err?.message || '3D build error');
     const { msg, status } = parseStudioUpstreamError(err, 'Failed to generate 3D asset.');
     res.status(status).json({ error: msg });
   }
@@ -7161,8 +6770,6 @@ app.post('/api/create/save-3d', (req, res) => {
 });
 
 app.post('/api/create/app', async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'studio_build', 'Forge App/Game build');
-  if (!creditGate.ok) return;
   try {
     const { category = 'game', prompt = '' } = req.body || {};
     const targetCategory = category === 'app' ? 'app' : 'game';
@@ -7172,21 +6779,17 @@ app.post('/api/create/app', async (req, res) => {
     });
     res.json({ success: true, item });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'studio_build', err?.message || 'App forge error');
     const { msg, status } = parseStudioUpstreamError(err, 'Failed to build interactive app or game.');
     res.status(status).json({ error: msg });
   }
 });
 
 app.post('/api/unreal/generate-world', async (req, res) => {
-  const creditGate = await enforceAiCredits(req, res, 'studio_build', 'Unreal 3D World build');
-  if (!creditGate.ok) return;
   try {
     const { prompt = '' } = req.body || {};
     const world = await generateUnrealWorldBlueprint(String(prompt));
     res.json({ success: true, world });
   } catch (err: any) {
-    creditLedger.refundCredits(creditGate.actor, creditGate.charged, 'studio_build', err?.message || 'Unreal world error');
     const { msg, status } = parseStudioUpstreamError(err, 'Failed to generate Unreal virtual world.');
     res.status(status).json({ error: msg });
   }
@@ -7268,7 +6871,6 @@ Valid action types:
 - "new_chat": start a new chat conversation.
 - "save_checkpoint": save current session checkpoint.
 - "open_voice": open Zaric Voice Mode.
-- "open_credits": open Credits / Monetization modal.
 - "open_auth": open Sign In / Admin modal.
 - "toggle_sidebar": open or close left navigation sidebar.
 - "ask_chat": if the command is purely a conversational question rather than a UI action, put the question in "prompt".`,
@@ -7870,9 +7472,6 @@ app.post('/api/ra-world/sync-embodiment', async (req, res) => {
 });
 
 app.post('/api/ra-world/visit', async (req, res) => {
-  const creditCheck = await enforceAiCredits(req, res, 'chat', 'Sync Zaric Book Embodiment');
-  if (!creditCheck.ok) return;
-
   try {
     const { zone, intention, motionFocus } = req.body || {};
     if (typeof intention === 'string' && intention.length > 500) {
@@ -7897,8 +7496,6 @@ app.post('/api/ra-world/build', async (req, res) => {
   if (!ALLOWED_COBUILD_KINDS.includes(kind)) {
     return res.status(400).json({ error: `Invalid build kind "${kind}".` });
   }
-  const creditCheck = await enforceAiCredits(req, res, 'studio_build', `Co-Build in Ra World (${kind})`);
-  if (!creditCheck.ok) return;
 
   try {
     const result = await raWorldBridge.helpRaBuild({
@@ -7924,8 +7521,6 @@ app.post('/api/ra-world/teach', async (req, res) => {
   if (typeof customLesson === 'string' && customLesson.length > 1500) {
     return res.status(400).json({ error: 'customLesson must be 1500 characters or less.' });
   }
-  const creditCheck = await enforceAiCredits(req, res, 'chat', 'Teach Ra Virtual World Knowledge');
-  if (!creditCheck.ok) return;
 
   try {
     const result = await raWorldBridge.teachRaKnowledge({
@@ -8013,15 +7608,28 @@ async function startServer() {
   const isProduction = process.env.NODE_ENV === 'production';
 
   if (!isProduction) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false, ws: false },
-      appType: 'spa',
-    });
-    activeViteServer = vite;
+    let viteMiddlewareHandler: express.RequestHandler | null = null;
+    const viteInitPromise = import('vite')
+      .then(({ createServer: createViteServer }) =>
+        createViteServer({
+          server: { middlewareMode: true, hmr: false, ws: false },
+          appType: 'spa',
+        })
+      )
+      .then(vite => {
+        activeViteServer = vite;
+        viteMiddlewareHandler = vite.middlewares;
+        return vite;
+      })
+      .catch(err => {
+        console.error('[RA CORE] Vite middleware initialization failed:', err);
+        return null;
+      });
+
     app.get('/@vite/client', async (req, res, next) => {
       try {
-        const result = await vite.transformRequest('/@vite/client');
+        const vite = activeViteServer || (await viteInitPromise);
+        const result = vite ? await vite.transformRequest('/@vite/client') : null;
         if (result?.code) {
           const patched = result.code
             .replace('await wsTransport.connect(handlers);', 'return;')
@@ -8035,40 +7643,83 @@ async function startServer() {
       }
       next();
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      if (!viteMiddlewareHandler) {
+        await viteInitPromise;
+      }
+      if (viteMiddlewareHandler) {
+        return viteMiddlewareHandler(req, res, next);
+      }
+      next();
+    });
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(
-      express.static(distPath, {
-        setHeaders: (res, filePath) => {
-          const base = path.basename(filePath);
-          if (
-            base === 'index.html' ||
-            base === 'sw.js' ||
-            base === 'registerSW.js' ||
-            base === 'manifest.webmanifest' ||
-            base.startsWith('workbox-')
-          ) {
-            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-          }
-        },
-      })
-    );
+    const distIndexPath = path.join(distPath, 'index.html');
+    if (fs.existsSync(distPath)) {
+      app.use(
+        express.static(distPath, {
+          setHeaders: (res, filePath) => {
+            const base = path.basename(filePath);
+            if (
+              base === 'index.html' ||
+              base === 'sw.js' ||
+              base === 'registerSW.js' ||
+              base === 'manifest.webmanifest' ||
+              base.startsWith('workbox-')
+            ) {
+              res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            }
+          },
+        })
+      );
+    }
     app.get('*', (req, res) => {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.sendFile(path.join(distPath, 'index.html'));
+      if (fs.existsSync(distIndexPath)) {
+        return res.sendFile(distIndexPath);
+      }
+      return res.status(200).send('Zaric AI server is online.');
     });
   }
 
-  activeHttpServer = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[RA CORE] Server running on http://0.0.0.0:${PORT} (${SERVER_BOOT_ID})`);
+  activeHttpServer = app.listen(PORT, HOST, () => {
+    console.log(`[RA CORE] Server running on http://${HOST}:${PORT} (${SERVER_BOOT_ID})`);
     console.log(`[RA CORE] Persistent storage initialized at: data/ra_database.json`);
-    evolvingWorld.start(PORT);
-    raWorldBridge.startBackgroundStudy();
-    zaricBrain.startBackgroundWorldBuilderLearning();
-    personaAutonomy.start();
+    // Defer background engines slightly so initial Cloud Run health checks succeed immediately
+    setTimeout(() => {
+      evolvingWorld.start(PORT);
+      raWorldBridge.startBackgroundStudy();
+      zaricBrain.startBackgroundWorldBuilderLearning();
+      personaAutonomy.start();
+    }, 150);
+  });
+
+  // Align Node HTTP timeouts with Google Cloud Run load balancer keep-alive windows
+  activeHttpServer.keepAliveTimeout = 65_000;
+  activeHttpServer.headersTimeout = 66_000;
+  activeHttpServer.requestTimeout = 300_000;
+
+  activeHttpServer.on('error', err => {
+    console.error(`[RA CORE FATAL] HTTP server failed to bind on ${HOST}:${PORT}:`, err);
+    process.exit(1);
   });
 }
+
+const handleGracefulShutdown = (signal: string) => {
+  console.log(`[RA CORE] Received ${signal}; shutting down gracefully...`);
+  if (activeHttpServer) {
+    activeHttpServer.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  } else {
+    process.exit(0);
+  }
+};
+
+process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
 
 startServer().catch(err => {
   console.error('[RA CORE FATAL] Failed to start server:', err);

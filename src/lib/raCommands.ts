@@ -9,7 +9,6 @@ export type RaCommandAction =
   | { type: 'new_chat' }
   | { type: 'save_checkpoint' }
   | { type: 'open_voice' }
-  | { type: 'open_credits' }
   | { type: 'open_auth' }
   | { type: 'toggle_sidebar' }
   | { type: 'publish_book'; format?: 'modal' | 'epub' | 'pdf' }
@@ -440,9 +439,6 @@ function parseSingleSegment(segment: string): RaCommandAction | null {
   }
   if (lower === 'voice' || lower === 'voice mode' || lower === 'open voice' || lower === 'start voice' || lower === 'listen') {
     return { type: 'open_voice' };
-  }
-  if (lower === 'credits' || lower === 'monetize' || lower === 'open credits' || lower === 'top up') {
-    return { type: 'open_credits' };
   }
   if (lower === 'signin' || lower === 'sign in' || lower === 'login' || lower === 'admin' || lower === 'open sign in') {
     return { type: 'open_auth' };

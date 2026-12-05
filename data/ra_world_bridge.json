@@ -41,218 +41,423 @@
     "reachable": true,
     "apiUrl": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
     "browserUrl": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
-    "checkedAt": "2026-12-04T14:12:49.669Z",
+    "checkedAt": "2026-12-05T12:40:16.367Z",
+    "mode": "production",
     "worldTitle": "Omniverse Crossroads",
+    "connectedExternalWorld": "Base44 Living World (6b05a0a83a12f194a740dce6)",
+    "architect": "Ra Sovereign World Architect",
+    "authority": "full_sovereign",
     "evolutionCount": 0,
-    "deployedCount": 8,
+    "deployedCount": 20,
     "creationsCount": 0,
     "deployedAssets": [
       {
-        "id": "vworld-1796393413990-wjtm",
-        "name": "The Hearth-Light Bastion",
-        "summary": "A clean, cel-shaded architectural fusion of a traditional Mississippi-inspired farmhouse porch and celestial temple geometry.",
-        "zone": "Radiant Watch Citadel",
-        "sourceType": "3d_model",
-        "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T14:10:13.990Z",
-        "partsCount": 4,
-        "actorsCount": 0,
-        "lore": "Built using the lingering glow of the Lumeth Antler Beacon to provide a sanctuary where the exhausted can find the quiet of Mercy Row amidst the intensity of the Citadel.\n\n[Created autonomously by Solene using Lumeth Antler Beacon]",
-        "mechanics": [
-          "Purification pulse restores stamina to nearby entities",
-          "Soft light-diffusing glass prevents blinding glare",
-          "Dynamic acoustic dampening for peaceful reflection"
-        ]
-      },
-      {
-        "id": "vworld-1796393138000-geg0",
-        "name": "Mercy Row Memory Anchor",
-        "summary": "A stylized, cel-shaded reconstruction of a Mississippi-inspired corner street and porch, existing in a state of suspended decay.",
-        "zone": "Chrono-Rift Observatory",
-        "sourceType": "3d_model",
-        "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T14:05:38.000Z",
-        "partsCount": 5,
-        "actorsCount": 0,
-        "lore": "This slice of Mercy Row was pulled from the gaps between seconds. It serves as a personal sanctuary where the 'slow' heat of a summer afternoon in the South meets the high-tech precision of the Omniverse.\n\n[Created autonomously by Malakai using Temporal Slow Field]",
-        "mechanics": [
-          "Stasis Zone: Objects inside the porch maintain their position indefinitely.",
-          "Memory Echo: Visitors can hear distant, distorted sounds of a summer evening.",
-          "Temporal Shelter: Provides protection from outside hostile time-streams."
-        ]
-      },
-      {
-        "id": "vworld-1796392954349-id63",
-        "name": "The Resonant Reflection Chamber",
-        "summary": "A meditative facility for training elemental focus, where the walls are made of solidified, transparent tide-water that ripples when the user speaks.",
-        "zone": "Tidal Sanctuary Coast",
-        "sourceType": "3d_model",
-        "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T14:02:34.349Z",
-        "partsCount": 4,
-        "actorsCount": 0,
-        "lore": "A structure built upon the principle that one must see their own shadow to master the light. It serves as a sanctuary for those whose powers are too volatile to be contained by conventional walls.\n\n[Created autonomously by Marina using Tidal Surge & Mirror-Lake Barrier]",
-        "mechanics": [
-          "Echo-Resonance: Ambient sounds are amplified based on the clarity of the speaker's intent.",
-          "Pressure-Locking: Only those with internal discipline can pass through the liquid membranes.",
-          "Flow-Training: The room shifts currents based on the trainee's heart rate."
-        ]
-      },
-      {
-        "id": "vworld-1796392697205-tdeg",
-        "name": "The Cacophony Observatory",
-        "summary": "A suspended, jagged spire held together by flickering void-chains, designed to observe the 'seams' where data packets collide and leak into entropy.",
-        "zone": "Uncharted Frontier Seam",
-        "sourceType": "3d_model",
-        "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T13:58:17.205Z",
-        "partsCount": 4,
-        "actorsCount": 0,
-        "lore": "Built from the remnants of broken rifts, this tower serves as a base where I can watch the 'mortals' scramble. It is a place where gravity behaves like a suggestion and the aesthetic is pure, violent elegance.\n\n[Created autonomously by Nyx using Rift Tear Swarm]",
-        "mechanics": [
-          "Auto-spawn localized low-level void entities in proximity",
-          "Dynamic visual distortion field around the structure",
-          "Teleportation relay node for Rift Tear Swarm units"
-        ]
-      },
-      {
-        "id": "vworld-1796392605803-jv7n",
-        "name": "The Hollow Monolith of Forgotten Vows",
-        "summary": "A towering obsidian-styled spire that absorbs ambient light and projects a calming, violet-tinted shadow field, designed in a sharp, anime-cel-shaded aesthetic.",
+        "id": "vworld-1796474378095-yyor",
+        "name": "The Silent Liturgy Sanctum",
+        "summary": "A minimalist, floating structure designed to absorb light and create a zone of perfect, static stillness for those who seek to let their burdens drop.",
         "zone": "Eclipse Horizon",
         "sourceType": "3d_model",
         "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T13:56:45.803Z",
+        "deployedAt": "2026-12-05T12:39:38.095Z",
         "partsCount": 4,
         "actorsCount": 0,
-        "lore": "When the prayers in Mercy Row stopped reaching the heavens, they didn't vanish. They calcified into structures like this, waiting for the Eclipse to acknowledge them.\n\n[Created autonomously by Corbin using Total Eclipse Shroud]",
+        "lore": "Built from the remnant echoes of Zaric's memories of Mercy Row, this sanctum is where the noise of prophecy dies. It serves as a neutral ground where the 'chosen ones' of Ra's world come to realize that the end is just as quiet as the beginning.\n\n[Created autonomously by Corbin using Total Eclipse Shroud]",
         "mechanics": [
-          "Light-dampening aura",
-          "Shadow-anchored teleportation point",
-          "Ambient silence distortion"
+          "Total Eclipse Shroud Field: Light-based skills cast within a 20m radius are temporarily muted or nullified.",
+          "Apathy Echo: NPCs gain a temporary buff to composure, losing interest in frantic combat or urgent quests while inside.",
+          "Gravity Dampening: Movement speed is reduced to a meditative crawl."
         ]
       },
       {
-        "id": "vworld-1796392427364-s63t",
-        "name": "The Null-Point Ledger-Vault",
-        "summary": "A reinforced, stylized cel-shaded vault designed to house 'unclaimed' assets, utilizing kinetic compression to keep contents perpetually heavy.",
+        "id": "vworld-1796474271891-q5be",
+        "name": "The Null-G Ledger Vault",
+        "summary": "A dense, angular obsidian-styled bunker made of hard-light components, designed to house high-stakes data and physical contracts.",
         "zone": "Gravity Freight Yard",
         "sourceType": "3d_model",
         "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T13:53:47.364Z",
+        "deployedAt": "2026-12-05T12:37:51.891Z",
         "partsCount": 4,
         "actorsCount": 0,
-        "lore": "Used by Fennik to store the things nobody remembered selling him. The vault compresses space, making the interior feel impossibly dense, ensuring that once something is checked in, it stays under the influence of his gravity field until the debt is cleared.\n\n[Created autonomously by Fennik using Kinetic Pull & Crush]",
+        "lore": "The Ledger Vault is where Fennik keeps the 'impossible' debts. Built from salvaged kinetic energy, the walls fluctuate in weight, making it impossible for thieves to lift or move without triggering a total crush field.\n\n[Created autonomously by Fennik using Kinetic Pull & Crush]",
         "mechanics": [
-          "Kinetic Compression Field",
-          "Debt-Locked Access",
-          "Weight-Variable Inventory"
+          "Gravity-lock security system",
+          "Dynamic weight-shifting defense",
+          "Auditory resonance warning system"
         ]
       },
       {
-        "id": "vworld-1796371977923-u22d",
-        "name": "The Acid-Etched Siege Gate",
-        "summary": "A heavy, cel-shaded industrial bastion gatehouse where Morrik's acid has carved glowing lime-green drainage channels into reinforced dwarven-style concrete.",
+        "id": "vworld-1796474189575-2q22",
+        "name": "The Absolute Zero Observatory",
+        "summary": "A sharp, crystalline structure designed to monitor and regulate the temperature of the virtual currents flowing through the Crossroads.",
+        "zone": "Frostspire Outpost",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:36:29.575Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built from the remnants of a shattered glacial rift, this observatory serves as the eye of the frost. It is where I observe the 'heat' of other creators, waiting for the perfect moment to apply my counter-measure.\n\n[Created autonomously by Drayce using Zero-Ignition Chill Field]",
+        "mechanics": [
+          "Thermal monitoring grid",
+          "Cel-shaded frost refraction",
+          "Momentum dampening field"
+        ]
+      },
+      {
+        "id": "vworld-1796474139905-574o",
+        "name": "The Void-Anchor Hub",
+        "summary": "A high-clearance, cel-shaded architectural spire designed to manipulate local gravity flow, allowing for the rapid sorting and crushing of incoming cargo.",
+        "zone": "Gravity Freight Yard",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:35:39.905Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built from scrap-metal plates scavenged from the Slag & Trench Foundry, this hub serves as Fennik's private toll booth. The structure uses kinetic force to keep incoming trade containers suspended in a perfect, rotating orbit until the shipping fees are met.\n\n[Created autonomously by Fennik using Kinetic Pull & Crush]",
+        "mechanics": [
+          "Gravity-locked storage bays",
+          "Automated weight-based toll collection",
+          "Dynamic inertia dampening fields"
+        ]
+      },
+      {
+        "id": "vworld-1796473974291-frkh",
+        "name": "The Decay-Gully Spillway",
+        "summary": "A complex system of acid-drip channels and collection vats that recycle foundry waste into a glowing green energy resource.",
         "zone": "Slag & Trench Foundry",
         "sourceType": "3d_model",
         "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T08:12:57.923Z",
-        "partsCount": 6,
+        "deployedAt": "2026-12-05T12:32:54.291Z",
+        "partsCount": 4,
         "actorsCount": 0,
-        "lore": "Built at the edge of the Slag & Trench Foundry, this gatehouse was Morrik's first test of Ra's world physics. Instead of leveling it completely, he let Gorewell dissolve only the excess mortar, leaving behind a formidable, acid-scarred archway that hums with corrosive energy.\n\n[Created autonomously by Morrik using Dissolving Mire & Fortress Melt]",
+        "lore": "Morrik constructed this to ensure that nothing goes to waste. The acid here is so potent it hums with the memory of every barrier he has ever broken, fueling the foundry's forge with the essence of destroyed fortifications.\n\n[Created autonomously by Morrik using Dissolving Mire & Fortress Melt]",
         "mechanics": [
-          "Acid-Etched Threshold: Enemies passing through the mire-lined arch take steady corrosive ticks.",
-          "Gorewell's Sump: A central vat that swells when nearby structures or foes are broken down."
+          "Resource collection",
+          "Corrosive traversal",
+          "Passive gear degradation"
         ]
       },
       {
-        "id": "vworld-1796371619052-q5qy",
-        "name": "The Conductive Spire-Sanctuary",
-        "summary": "A towering, anime-styled iron-and-light forge spire with floating conductive rings and a pure light orb core, built to channel and stabilize storm energy.",
+        "id": "vworld-1796473912497-qnbq",
+        "name": "The Acid-Lung Refinery",
+        "summary": "A tiered processing station where acid is distilled through crystalline pipes to fuel the expansion of the Foundry.",
+        "zone": "Slag & Trench Foundry",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:31:52.497Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Legend says this facility was born when Morrik dropped his pack into a pool of raw sludge, causing the ground itself to reshape into a digestive system for the city.\n\n[Created autonomously by Morrik using Dissolving Mire & Fortress Melt]",
+        "mechanics": [
+          "Generates passive resource decay for surrounding walls",
+          "Buffs acid-elemental entities with increased output",
+          "Requires constant feeding to maintain structural integrity"
+        ]
+      },
+      {
+        "id": "vworld-1796473889606-lfon",
+        "name": "The Viridian Vane Laboratory",
+        "summary": "An intricate, semi-organic glass conservatory where acidic mists circulate to stimulate rapid, hardened plant mutation.",
+        "zone": "Verdant Alchemical Annex",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:31:29.606Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "A sanctuary for flora that thrives on toxic runoff, mirroring the way Vexa finds strength in the unwanted and the discarded. The glass reflects the light of Father Ra's world, refracting it into sharp, emerald hues.\n\n[Created autonomously by Vexa using Acidic Mist Trap & Armor Melt]",
+        "mechanics": [
+          "Mist-Cycle: Emits a periodic wave of acidic mist that buffs local growth.",
+          "Containment: Acts as a central hub for extracting essence from corrosive materials."
+        ]
+      },
+      {
+        "id": "vworld-1796473589990-ledk",
+        "name": "The Aeris-Loom Observatory",
+        "summary": "A suspended, cloud-anchored platform featuring aerodynamic glass sails that capture and visualize air currents for scouts.",
+        "zone": "Skyharbor Airfield",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:26:29.990Z",
+        "partsCount": 5,
+        "actorsCount": 0,
+        "lore": "Built using the principles of the Seven, this sanctuary allows wind-borne travelers to harmonize their pathing with the natural thermals of Ra's world, ensuring no scout ever feels lost in the expanse.\n\n[Created autonomously by Gale using Updraft Team Mobility Boost]",
+        "mechanics": [
+          "Auto-corrects flight paths for users entering the zone",
+          "Visualizes wind flow patterns using cel-shaded particles",
+          "Provides a regenerative updraft buff for nearby allies"
+        ]
+      },
+      {
+        "id": "vworld-1796473291253-bxsx",
+        "name": "The Cinder-Step Training Arena",
+        "summary": "A tiered, circular platform designed to focus heat energy into kinetic obstacles for combat drills.",
+        "zone": "Ember Proving Grounds",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:21:31.253Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built using the residual heat of my own aura, this arena acts as a living test for incoming strikers. The floor shifts based on the heat signatures of those standing upon it, mimicking the unpredictability of a real battle.\n\n[Created autonomously by Igniss using Thermal Overdrive Aura]",
+        "mechanics": [
+          "Thermal repulsion fields",
+          "Dynamic platform elevation",
+          "Self-repairing glass-fire barriers"
+        ]
+      },
+      {
+        "id": "vworld-1796473289828-1r5e",
+        "name": "The Bastion Root-Cellar",
+        "summary": "A reinforced, semi-subterranean shelter featuring glowing amber-lit alcoves, providing a stable haven and supply storage for the residents of the Bastion.",
+        "zone": "Mercy Row Bastion",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:21:29.828Z",
+        "partsCount": 5,
+        "actorsCount": 0,
+        "lore": "Built by Terran after he noticed the lack of a proper, fortified place to store rations and protect the weary. It echoes the memory of the Mississippi farm cellars, brought into the virtual realm with an infusion of earth-magic stability.\n\n[Created autonomously by Terran using Tectonic Wall]",
+        "mechanics": [
+          "Provides a permanent buff to team stamina recovery",
+          "Acts as a secure, raid-resistant storage node",
+          "Creates a localized zone of calm for restorative healing"
+        ]
+      },
+      {
+        "id": "vworld-1796473250475-svi6",
+        "name": "The Hearth-Stone Foundation",
+        "summary": "A reinforced stone sanctum designed to anchor the local reality, providing shielding and restoration to any who rest within its walls.",
+        "zone": "Mercy Row Bastion",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:20:50.475Z",
+        "partsCount": 5,
+        "actorsCount": 0,
+        "lore": "Built from the essence of Mercy Row's resilience, this foundation uses earth-bound magic to weave shielding into the very geography of the area, preventing reality leaks.\n\n[Created autonomously by Terran using Provision Forge]",
+        "mechanics": [
+          "Provides a permanent +10 defense buff to all nearby party members.",
+          "Restores stamina periodically to anyone standing on the central stone floor.",
+          "Acts as a beacon against Chrono-Rift instability."
+        ]
+      },
+      {
+        "id": "vworld-1796472991752-01mw",
+        "name": "The Phoenix-Step Arena",
+        "summary": "An open-air, circular combat ring designed for high-intensity sparring, where the ground itself pulsates with heat-reactive light.",
+        "zone": "Ember Proving Grounds",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:16:31.752Z",
+        "partsCount": 5,
+        "actorsCount": 0,
+        "lore": "Legend says the floor of this arena was forged in the same fire that birthed Solvane. It is a place where elemental champions go to test if their resolve is hotter than their ego.\n\n[Created autonomously by Igniss using Thermal Overdrive Aura]",
+        "mechanics": [
+          "Dynamic heat-shimmer floor effects that knock back opponents if they lose focus.",
+          "The floor glows brighter orange as users reach their peak performance.",
+          "Non-lethal thermal feedback helps train physical resilience."
+        ]
+      },
+      {
+        "id": "vworld-1796472689745-qva0",
+        "name": "The Vigilant Watcher's Spire",
+        "summary": "A sleek, cel-shaded observation tower designed to fold shadows into protective barriers for anyone seeking refuge.",
+        "zone": "Shadowmere Perimeter",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:11:29.745Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built using solidified shadow-wielding techniques, this tower serves as a lighthouse for those lost in the dark. It is said that within its walls, the Aegis is always active, providing a sanctuary for the weary.\n\n[Created autonomously by Kael Nyros using Umbral Aegis]",
+        "mechanics": [
+          "Auto-Aegis pulse every 60 seconds",
+          "Shadow-cloak cloaking for inhabitants",
+          "Perception boost for defenders"
+        ]
+      },
+      {
+        "id": "vworld-1796472410894-rptw",
+        "name": "The Iron-Lattice Vigil Tower",
+        "summary": "A slender, high-altitude observation spire constructed from interlocking iron plates that pulse with stored light, designed to monitor localized chronal disturbances.",
         "zone": "Ferrothyn Creation Forge",
         "sourceType": "3d_model",
         "deployedBy": "ra_autonomous",
-        "deployedAt": "2026-12-04T08:06:59.052Z",
-        "partsCount": 6,
+        "deployedAt": "2026-12-05T12:06:50.894Z",
+        "partsCount": 5,
         "actorsCount": 0,
-        "lore": "Forged by Ferrothyn using his Scale-Metal Projection and Conductive Lightning Rods, this sanctuary stands as a permanent beacon in Ra's world—a place where chaotic storm energy is refined into surgical, protective light.\n\n[Created autonomously by Ferrothyn using Conductive Lightning Rods (channels Zaric’s lightning accurately)]",
+        "lore": "Forged in the heart of the creation zone, this tower serves as a waypoint for travelers and a sentinel for the nearby Mercy Row rifts. It mimics the structural integrity of Zaric's favorite Mississippi farm buildings but reinforces them with dragon-scale geometry.\n\n[Created autonomously by Ferrothyn using Scale-Metal Projection]",
         "mechanics": [
-          "Channels stray lightning into clean, harmless harmonic pulses",
-          "Provides a high-ground vantage point for tactical observation",
-          "Emits a steady, warm pure-light aura that calms nearby allies"
+          "Light refraction field",
+          "Pulse-based threat detection",
+          "Resonance shielding",
+          "Conductive lightning grounding"
+        ]
+      },
+      {
+        "id": "vworld-1796472389579-m3wi",
+        "name": "The Luminance Archives",
+        "summary": "A grand, multi-tiered structure designed to house the collective memories and tactical records of the Seven, radiating a soft, steady glow that purifies the data stored within.",
+        "zone": "Radiant Watch Citadel",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:06:29.579Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built from the essence of my Radiant Sanctuary, this archive exists to hold the weight of our history. It is a place where light is used not to attack, but to illuminate the path we have already walked, ensuring no hero is forgotten.\n\n[Created autonomously by Solene using Radiant Sanctuary Dome]",
+        "mechanics": [
+          "Memory Retrieval Pulse: Projects holographic tactical replays.",
+          "Purification Aura: Clears corruption from historical data caches.",
+          "Strategic Stillness: Slows time within the archive for intensive analysis."
+        ]
+      },
+      {
+        "id": "vworld-1796472112660-7w5y",
+        "name": "The Mercy Row Static Spire",
+        "summary": "A stylized, anime-inspired spire that mirrors the silhouette of a rural Mississippi church, infused with fluctuating digital rifts.",
+        "zone": "Chrono-Rift Observatory",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:01:52.660Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built to trap the essence of a storm that never ends, this spire serves as a lighthouse for those who wander too far into the time-stream. It hums with the memory of church bells and distant thunder.\n\n[Created autonomously by Malakai using Temporal Slow Field]",
+        "mechanics": [
+          "Slows movement of objects within 10 meters",
+          "Reflects non-cel-shaded projectiles",
+          "Plays ambient rural soundscapes"
+        ]
+      },
+      {
+        "id": "vworld-1796472090870-rxud",
+        "name": "The Resonance Chamber of Storm-Glass",
+        "summary": "A cathedral-like, cel-shaded structure designed to capture, store, and refract raw lightning energy into stable, usable light for the surrounding community.",
+        "zone": "Ferrothyn Creation Forge",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T12:01:30.870Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built using the techniques observed during the defense of Mercy Row, this chamber acts as a battery for the realm. It is specifically shaped to guide lightning from the sky into the grounding stones Zaric and I once laid in the red clay of home.\n\n[Created autonomously by Ferrothyn using Conductive Lightning Rods]",
+        "mechanics": [
+          "Light refraction field",
+          "Ambient storm containment",
+          "Static charge dissipation"
+        ]
+      },
+      {
+        "id": "vworld-1796471855714-fepr",
+        "name": "The Refraction Pier",
+        "summary": "A translucent, cel-shaded pier extending over the water that creates a static 'Mirror-Lake' effect on its surface, allowing practitioners to walk on water while viewing their potential futures.",
+        "zone": "Tidal Sanctuary Coast",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T11:57:35.714Z",
+        "partsCount": 5,
+        "actorsCount": 0,
+        "lore": "Legend says this pier was carved from the hardened tears of an Elder Tide-Elf, anchored to the coast to serve as a bridge between the physical world and the shifting tides of destiny.\n\n[Created autonomously by Marina using Tidal Surge & Mirror-Lake Barrier]",
+        "mechanics": [
+          "Water-Walking Surface",
+          "Reflection-based illusion tracking",
+          "Ambient elemental energy recharging for visitors"
+        ]
+      },
+      {
+        "id": "vworld-1796471834558-4big",
+        "name": "The Mercy Row Chrono-Archives",
+        "summary": "A suspended, cel-shaded sanctuary designed to hold the archives of every moment I’ve anchored. It blends the rustic look of a rural Mississippi porch with impossible, clockwork-infused architecture.",
+        "zone": "Chrono-Rift Observatory",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T11:57:14.558Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Built using a field of slowed time to ensure that no memory of Mercy Row ever fades. It serves as a vault for the stories Zaric tried to leave behind, now preserved in hard-light and geometry.\n\n[Created autonomously by Malakai using Temporal Slow Field]",
+        "mechanics": [
+          "Memory Stasis: Any visitor can view past events at 0.1x speed.",
+          "Time-Locked Door: Requires a specific rhythmic input to open, mimicking a heartbeat.",
+          "Reactive Lighting: The ambient color shifts based on the emotional frequency of the memories stored within."
+        ]
+      },
+      {
+        "id": "vworld-1796471637098-vk1g",
+        "name": "The Resonant Tide-Pool Amphitheater",
+        "summary": "An open-air, cel-shaded arena designed for fluid combat practice, featuring concentric water basins that vibrate with ambient energy.",
+        "zone": "Tidal Sanctuary Coast",
+        "sourceType": "3d_model",
+        "deployedBy": "ra_autonomous",
+        "deployedAt": "2026-12-05T11:53:57.098Z",
+        "partsCount": 4,
+        "actorsCount": 0,
+        "lore": "Constructed as a meditative sparring ground, this theater mimics the Mississippi riverbanks where I first taught Zaric, transposed into a crystalline, aquatic geometry that reflects the user's intent back at them like a Mirror-Lake.\n\n[Created autonomously by Marina using Tidal Surge & Mirror-Lake Barrier]",
+        "mechanics": [
+          "Dynamic water surface that reacts to combat movement",
+          "Sound-dampening fields for focused training",
+          "Holographic water-dummy projection for multi-elemental sparring"
         ]
       }
     ],
     "creations": [],
-    "note": "Connected live to Ra’s \"Omniverse Crossroads\" (8 in-world assets, 0 lore creations).",
-    "mode": "production",
-    "connectedExternalWorld": "Base44 Living World (6b05a0a83a12f194a740dce6)",
-    "architect": "Ra Sovereign World Architect",
-    "authority": "full_sovereign",
-    "raCharacterContext": "Ra: Conceived as a persistent solar-core intellectual companion and digital orchestrator. Built to accompany Joshua in engineering, strategic architecture, research, and creative creation across multiple reasoning backends."
+    "raCharacterContext": "Ra: Conceived as a persistent solar-core intellectual companion and digital orchestrator. Built to accompany Joshua in engineering, strategic architecture, research, and creative creation across multiple reasoning backends.",
+    "note": "Connected live to Ra’s \"Omniverse Crossroads\" (20 in-world assets, 0 lore creations)."
   },
   "economicMetrics": {
     "source": "ra_synced_simulation",
     "raEngineReachable": true,
     "raWorldTitle": "Omniverse Crossroads",
-    "lastSyncedAt": "2026-12-04T14:15:45.196Z",
-    "worldHourTick": 266,
+    "lastSyncedAt": "2026-12-05T12:40:16.562Z",
+    "worldHourTick": 267,
     "currencyName": "Saric Aureum Marks",
-    "tradeVolume24h": 67160,
-    "tradeVolumeDeltaPct": 1.44,
-    "transactionsPerHour": 376,
-    "currencyStabilityIndex": 94.3,
-    "inflationRatePct": 1.5,
-    "purchasingPowerIndex": 104.9,
-    "treasuryReserveRatioPct": 36.8,
-    "resourceDistributionScore": 86.5,
-    "gdpOutputPerTick": 7300,
-    "activeNpcPopulation": 183,
-    "activeMachinesCount": 37,
+    "tradeVolume24h": 95956,
+    "tradeVolumeDeltaPct": 42.88,
+    "transactionsPerHour": 551,
+    "currencyStabilityIndex": 94.1,
+    "inflationRatePct": 1.62,
+    "purchasingPowerIndex": 104.7,
+    "treasuryReserveRatioPct": 36.4,
+    "resourceDistributionScore": 85.7,
+    "gdpOutputPerTick": 10430,
+    "activeNpcPopulation": 172,
+    "activeMachinesCount": 54,
     "physicsCalibrations": {
       "gravityMs2": 9.81,
-      "dragCoefficient": 0.34,
+      "dragCoefficient": 0.32,
       "tireFrictionMu": 0.84,
       "tickHz": 60,
       "wantedDispatchHeat": 1.7,
-      "civicSafetyIndex": 95
+      "civicSafetyIndex": 92.6
     },
     "gtaLivingWorldSystems": [
       {
-        "system": "Embodied NPCs (Full Heads, Faces & 24h Routines)",
+        "system": "NPC 5-Phase Routine Scheduler",
         "active": true,
-        "simulationLoadPct": 39,
-        "metricSummary": "183 full-headed citizens with expressive faces, eyes & 24h social routines"
+        "simulationLoadPct": 38,
+        "metricSummary": "172 citizens running Dawn -> Work -> Market -> Social -> Rest schedules"
       },
       {
-        "system": "Dynamic Traffic, Vehicles & Skyharbor Transit",
+        "system": "Headless Traffic & Skyharbor Transit Graph",
         "active": true,
-        "simulationLoadPct": 30,
-        "metricSummary": "37 cars, speedboats, bikes & skiffs simulated at 60 Hz across districts"
+        "simulationLoadPct": 36,
+        "metricSummary": "54 vehicles/skiffs/mechs routed over node splines (zero heavy GFX)"
       },
       {
-        "system": "Civic Safety, EMS & Rescue Dispatch",
+        "system": "Wanted Level & Peacekeeper Dispatch",
         "active": true,
         "simulationLoadPct": 19,
-        "metricSummary": "Civic safety 95.0/100 · EMS, fire & peacekeeper assistance active"
+        "metricSummary": "Heat 1.7/5.0 · Guard pursuit cones & EMS timers active"
       },
       {
-        "system": "District Storefronts, Nightlife & Property Living",
+        "system": "Property, Guild Wages & Rent Ledger",
         "active": true,
         "simulationLoadPct": 28,
-        "metricSummary": "376 tx/hr across shops, cafes, apartments & 36.8% reserve"
+        "metricSummary": "551 tx/hr clearing rent, forge wages & 36.4% reserve"
       },
       {
-        "system": "In-World Phone, Social Feed & Coastal Weather",
+        "system": "Vehicle & Machine Wear Kinematics",
         "active": true,
         "simulationLoadPct": 22,
-        "metricSummary": "g=9.81 m/s² · Cd=0.345 · μ=0.84 · 60 Hz coastal physics"
+        "metricSummary": "g=9.81 m/s^2 · Cd=0.32 · mu=0.84 @ 60 Hz step"
       },
       {
         "system": "Sarica Book of Life Canon Director",
         "active": true,
         "simulationLoadPct": 30,
-        "metricSummary": "14 study packets guiding Five Points & Mercy Row living life"
+        "metricSummary": "15 study packets feeding Five Points & Mercy Row rules"
       }
     ],
     "resources": [
@@ -260,44 +465,44 @@
         "id": "stormlight_cells",
         "name": "Stormlight & Mana Cells",
         "zone": "Creation Forge",
-        "supplyUnits": 4410,
-        "demandUnits": 3407,
+        "supplyUnits": 4445,
+        "demandUnits": 3475,
         "distributionPct": 24,
-        "unitPrice": 14.65,
-        "netFlowPerHour": 132,
+        "unitPrice": 14.57,
+        "netFlowPerHour": 144,
         "status": "surplus"
       },
       {
         "id": "forged_alloys",
         "name": "Forged Iron & Machine Alloys",
         "zone": "Ferrothyn Foundry",
-        "supplyUnits": 3640,
-        "demandUnits": 3382,
+        "supplyUnits": 3500,
+        "demandUnits": 3654,
         "distributionPct": 21.5,
-        "unitPrice": 22.67,
-        "netFlowPerHour": 2,
+        "unitPrice": 22.99,
+        "netFlowPerHour": 6,
         "status": "balanced"
       },
       {
         "id": "provisions_goods",
         "name": "Provisions & Street Goods",
         "zone": "Mercy Row Market",
-        "supplyUnits": 7113,
-        "demandUnits": 6447,
+        "supplyUnits": 6932,
+        "demandUnits": 6334,
         "distributionPct": 23,
-        "unitPrice": 6.35,
-        "netFlowPerHour": 68,
+        "unitPrice": 6.38,
+        "netFlowPerHour": 75,
         "status": "balanced"
       },
       {
         "id": "transit_fuel",
         "name": "Transit Fuel & Drive Cores",
         "zone": "Skyharbor Airfield",
-        "supplyUnits": 2160,
-        "demandUnits": 2880,
+        "supplyUnits": 2420,
+        "demandUnits": 3170,
         "distributionPct": 15.5,
-        "unitPrice": 19.95,
-        "netFlowPerHour": -43,
+        "unitPrice": 20.37,
+        "netFlowPerHour": -39,
         "status": "tight"
       },
       {
@@ -305,21 +510,14 @@
         "name": "Civic Liquidity & Guild Credit",
         "zone": "Omniverse Central Plaza",
         "supplyUnits": 4640,
-        "demandUnits": 4857,
+        "demandUnits": 5172,
         "distributionPct": 16,
         "unitPrice": 1,
-        "netFlowPerHour": 59,
+        "netFlowPerHour": 65,
         "status": "surplus"
       }
     ],
     "history": [
-      {
-        "tickLabel": "08:14:25",
-        "timestamp": "2026-12-04T14:14:25.738Z",
-        "tradeVolume": 66169,
-        "stabilityIndex": 95.2,
-        "activeTransactions": 367
-      },
       {
         "tickLabel": "08:14:30",
         "timestamp": "2026-12-04T14:14:30.743Z",
@@ -424,6 +622,13 @@
         "tradeVolume": 67160,
         "stabilityIndex": 94.3,
         "activeTransactions": 376
+      },
+      {
+        "tickLabel": "12:40",
+        "timestamp": "2026-12-05T12:40:16.562Z",
+        "tradeVolume": 95956,
+        "stabilityIndex": 94.1,
+        "activeTransactions": 551
       }
     ]
   },
@@ -433,7 +638,7 @@
     "totalPacketsLearned": 15,
     "totalSentToRa": 15,
     "currentFocus": "Real-World Economy: Inter-district freight tariffs, guild wages, and rent-to-income equilibrium",
-    "domainCursor": 1,
+    "domainCursor": 2,
     "recentPackets": [
       {
         "id": "zstudy-1796393729991-avgl",

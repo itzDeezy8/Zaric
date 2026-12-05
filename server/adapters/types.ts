@@ -27,7 +27,7 @@ export interface CanonicalAdapterRequest {
 
 export interface CanonicalAdapterResponse {
   content: string;
-  provider: 'core' | 'gemini' | 'openai' | 'anthropic' | 'local';
+  provider: 'core' | 'gemini' | 'local';
   modelId: string;
   latencyMs: number;
   tokensUsed?: {
@@ -51,7 +51,7 @@ export interface CanonicalAdapterResponse {
 }
 
 export interface ModelProviderAdapter {
-  providerName: 'core' | 'gemini' | 'openai' | 'anthropic' | 'local';
+  providerName: 'core' | 'gemini' | 'local';
   generate(request: CanonicalAdapterRequest): Promise<CanonicalAdapterResponse>;
   testConnection(modelId?: string): Promise<{ success: boolean; latencyMs: number; message: string }>;
 }

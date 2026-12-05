@@ -1,4 +1,4 @@
-export type ProviderType = 'core' | 'gemini' | 'openai' | 'anthropic' | 'local';
+export type ProviderType = 'core' | 'gemini' | 'local';
 
 export type TaskMode = 'general' | 'research' | 'coding' | 'planning' | 'security';
 
@@ -759,101 +759,6 @@ export interface ArchitectMessage {
   proposalBatchId?: string;
   modelUsed?: string;
   latencyMs?: number;
-}
-
-export type CreditActionKey =
-  | 'chat'
-  | 'council'
-  | 'image'
-  | 'music'
-  | 'video'
-  | 'studio_build'
-  | 'research_verify';
-
-export interface CreditPack {
-  id: string;
-  name: string;
-  description: string;
-  credits: number;
-  priceCents: number;
-  popular?: boolean;
-}
-
-export interface CreditTransaction {
-  id: string;
-  accountId: string;
-  email?: string;
-  type: 'starter_grant' | 'purchase' | 'usage' | 'admin_grant' | 'refund';
-  actionKey?: CreditActionKey;
-  creditsDelta: number;
-  balanceAfter: number;
-  amountCents?: number;
-  description: string;
-  stripeSessionId?: string;
-  createdAt: string;
-}
-
-export interface CreditAccountSummary {
-  accountId: string;
-  kind: 'main_admin' | 'member' | 'guest';
-  email?: string;
-  name?: string;
-  balance: number;
-  totalPurchasedCredits: number;
-  totalSpentCredits: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PaymentMethodConfig {
-  cashAppTag?: string;
-  venmoHandle?: string;
-  paypalLink?: string;
-  zelleContact?: string;
-  instructions?: string;
-}
-
-export interface RedeemCodeEntry {
-  code: string;
-  credits: number;
-  priceCents: number;
-  label: string;
-  createdAt: string;
-  redeemedByAccountId?: string;
-  redeemedByEmail?: string;
-  redeemedAt?: string;
-}
-
-export interface CreditTopUpRequest {
-  id: string;
-  accountId: string;
-  email?: string;
-  packId: string;
-  packName: string;
-  credits: number;
-  priceCents: number;
-  paymentMethod: string;
-  paymentReference: string;
-  status: 'pending' | 'approved' | 'rejected';
-  createdAt: string;
-  resolvedAt?: string;
-}
-
-export interface CreditWalletState {
-  role: 'main_admin' | 'member' | 'guest';
-  unlimited: boolean;
-  billingEnabled: boolean;
-  accountId: string;
-  email?: string | null;
-  name?: string | null;
-  balance: number | null;
-  guestToken?: string;
-  stripeConfigured: boolean;
-  paymentMethods: PaymentMethodConfig;
-  actionCosts: Record<CreditActionKey, number>;
-  packs: CreditPack[];
-  recentTransactions: CreditTransaction[];
-  myTopUpRequests?: CreditTopUpRequest[];
 }
 
 export interface SovereignLockStatus {

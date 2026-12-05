@@ -364,6 +364,113 @@ interface ChapterReadingProgress {
 
 const READER_PROGRESS_STORAGE_KEY = 'zaric_saga_reader_progress_v1';
 const DAILY_GOAL_STORAGE_KEY = 'zaric_saga_daily_goal_v1';
+const DRAFT_BACKUP_PREFIX = 'zaric_saga_draft_backup_';
+const DRAFT_SYNC_QUEUE_KEY = 'zaric_saga_draft_sync_queue_v1';
+
+interface LocalDraftBackup {
+  title: string;
+  content: string;
+  updatedAt: string;
+}
+
+interface QueuedDraftSyncItem {
+  draftId: string;
+  title: string;
+  content: string;
+  queuedAt: string;
+}
+
+function getDraftBackupKey(draftId: string | null): string {
+  return `${DRAFT_BACKUP_PREFIX}${draftId || 'scratch'}`;
+}
+
+function readDraftBackup(draftId: string | null): LocalDraftBackup | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(getDraftBackupKey(draftId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.title === 'string' &&
+      typeof parsed.content === 'string' &&
+      typeof parsed.updatedAt === 'string'
+    ) {
+      return parsed as LocalDraftBackup;
+    }
+  } catch {
+    // ignore corrupted local backup
+  }
+  return null;
+}
+
+function writeDraftBackup(draftId: string | null, title: string, content: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: LocalDraftBackup = {
+      title,
+      content,
+      updatedAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(getDraftBackupKey(draftId), JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearDraftBackup(draftId: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(getDraftBackupKey(draftId));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readDraftSyncQueue(): Record<string, QueuedDraftSyncItem> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(DRAFT_SYNC_QUEUE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDraftSyncQueue(queue: Record<string, QueuedDraftSyncItem>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keys = Object.keys(queue);
+    if (keys.length === 0) {
+      window.localStorage.removeItem(DRAFT_SYNC_QUEUE_KEY);
+    } else {
+      window.localStorage.setItem(DRAFT_SYNC_QUEUE_KEY, JSON.stringify(queue));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function enqueueDraftSync(draftId: string, title: string, content: string): void {
+  const queue = readDraftSyncQueue();
+  queue[draftId] = {
+    draftId,
+    title,
+    content,
+    queuedAt: new Date().toISOString(),
+  };
+  writeDraftSyncQueue(queue);
+}
+
+function removeDraftFromSyncQueue(draftId: string): void {
+  const queue = readDraftSyncQueue();
+  if (queue[draftId]) {
+    delete queue[draftId];
+    writeDraftSyncQueue(queue);
+  }
+}
 
 function countSceneWords(text: string): number {
   const trimmed = text.trim();
@@ -517,11 +624,23 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
     title: string;
     content: string;
   }>({ draftId: null, title: '', content: '' });
-  const latestEditorRef = useRef<{ title: string; content: string }>({
+  const latestEditorRef = useRef<{
+    draftId: string | null;
+    isScratch: boolean;
+    title: string;
+    content: string;
+  }>({
+    draftId: null,
+    isScratch: false,
     title: '',
     content: '',
   });
-  latestEditorRef.current = { title: editorTitle, content: editorContent };
+  latestEditorRef.current = {
+    draftId: activeDraft?.id || null,
+    isScratch: isScratchSession,
+    title: editorTitle,
+    content: editorContent,
+  };
   const [loadingDrafts, setLoadingDrafts] = useState<boolean>(false);
   const [generating, setGenerating] = useState<boolean>(false);
   const [savingDraft, setSavingDraft] = useState<boolean>(false);
@@ -542,15 +661,74 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
     }
   };
 
+  const flushBackgroundSyncQueue = async () => {
+    const queue = readDraftSyncQueue();
+    const items = Object.values(queue);
+    if (items.length === 0) return;
+
+    for (const item of items) {
+      try {
+        const res = await api.updateCreativeDraft(item.draftId, {
+          title: item.title.trim() || 'Untitled Scene',
+          content: item.content,
+          learnFromEdit: false,
+        });
+        removeDraftFromSyncQueue(item.draftId);
+        setDrafts(prev => prev.map(d => (d.id === res.draft.id ? res.draft : d)));
+        setActiveDraft(prev => (prev?.id === res.draft.id ? res.draft : prev));
+        if (
+          latestEditorRef.current.draftId === item.draftId &&
+          latestEditorRef.current.title === item.title &&
+          latestEditorRef.current.content === item.content
+        ) {
+          lastSavedSnapshotRef.current = {
+            draftId: item.draftId,
+            title: item.title,
+            content: item.content,
+          };
+          setLastAutoSavedAt(new Date().toLocaleTimeString());
+          setAutoSaveStatus('saved');
+        }
+      } catch {
+        // leave queued for next reconnect
+      }
+    }
+  };
+
   useEffect(() => {
-    void loadDrafts();
+    void loadDrafts().then(() => flushBackgroundSyncQueue());
     void loadBookSeries();
     const handleLiveBookUpdate = () => {
       void loadBookSeries();
     };
+    const handleOnlineReconnect = () => {
+      void flushBackgroundSyncQueue();
+    };
+    const flushDirtyToLocalBackup = () => {
+      const latest = latestEditorRef.current;
+      if (!latest.draftId && !latest.isScratch) return;
+      const baseline = lastSavedSnapshotRef.current;
+      const isDirty =
+        baseline.draftId !== latest.draftId ||
+        baseline.title !== latest.title ||
+        baseline.content !== latest.content;
+      if (!isDirty) return;
+      writeDraftBackup(latest.draftId, latest.title, latest.content);
+      if (latest.draftId) {
+        enqueueDraftSync(latest.draftId, latest.title, latest.content);
+      }
+    };
+
     window.addEventListener('zaric-book-updated', handleLiveBookUpdate);
+    window.addEventListener('online', handleOnlineReconnect);
+    window.addEventListener('pagehide', flushDirtyToLocalBackup);
+    window.addEventListener('beforeunload', flushDirtyToLocalBackup);
     return () => {
+      flushDirtyToLocalBackup();
       window.removeEventListener('zaric-book-updated', handleLiveBookUpdate);
+      window.removeEventListener('online', handleOnlineReconnect);
+      window.removeEventListener('pagehide', flushDirtyToLocalBackup);
+      window.removeEventListener('beforeunload', flushDirtyToLocalBackup);
     };
   }, []);
 
@@ -572,19 +750,7 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
     const targetContent = editorContent;
 
     const timer = window.setTimeout(async () => {
-      const backupKey = `zaric_saga_draft_backup_${targetDraftId || 'scratch'}`;
-      try {
-        window.localStorage.setItem(
-          backupKey,
-          JSON.stringify({
-            title: targetTitle,
-            content: targetContent,
-            updatedAt: new Date().toISOString(),
-          })
-        );
-      } catch {
-        // ignore quota errors
-      }
+      writeDraftBackup(targetDraftId, targetTitle, targetContent);
 
       if (!targetDraftId) {
         lastSavedSnapshotRef.current = {
@@ -604,6 +770,7 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
           content: targetContent,
           learnFromEdit: false,
         });
+        removeDraftFromSyncQueue(targetDraftId);
         setDrafts(prev => prev.map(d => (d.id === res.draft.id ? res.draft : d)));
         setActiveDraft(prev => (prev?.id === res.draft.id ? res.draft : prev));
         lastSavedSnapshotRef.current = {
@@ -620,6 +787,7 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
           setAutoSaveStatus('saved');
         }
       } catch {
+        enqueueDraftSync(targetDraftId, targetTitle, targetContent);
         setAutoSaveStatus('error');
       }
     }, 3000);
@@ -650,19 +818,57 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
       );
       setDrafts(sorted);
       if (sorted.length > 0 && !activeDraft) {
+        const primary = sorted[0];
+        const localBackup = readDraftBackup(primary.id);
+        const serverMs = new Date(primary.updatedAt).getTime() || 0;
+        const backupMs = localBackup ? new Date(localBackup.updatedAt).getTime() || 0 : 0;
+        const hasNewerBackup =
+          Boolean(localBackup) &&
+          backupMs > serverMs &&
+          (localBackup!.title !== primary.title || localBackup!.content !== primary.content);
+
         lastSavedSnapshotRef.current = {
-          draftId: sorted[0].id,
-          title: sorted[0].title,
-          content: sorted[0].content,
+          draftId: primary.id,
+          title: primary.title,
+          content: primary.content,
         };
-        setActiveDraft(sorted[0]);
+        setActiveDraft(primary);
         setIsScratchSession(false);
-        setEditorTitle(sorted[0].title);
-        setEditorContent(sorted[0].content);
-        setAutoSaveStatus('idle');
+        setEditorTitle(hasNewerBackup ? localBackup!.title : primary.title);
+        setEditorContent(hasNewerBackup ? localBackup!.content : primary.content);
+        setAutoSaveStatus(hasNewerBackup ? 'pending' : 'idle');
+      } else if (sorted.length === 0 && !activeDraft) {
+        const scratchBackup = readDraftBackup(null);
+        if (scratchBackup && (scratchBackup.title.trim() || scratchBackup.content.trim())) {
+          lastSavedSnapshotRef.current = {
+            draftId: null,
+            title: scratchBackup.title,
+            content: scratchBackup.content,
+          };
+          setIsScratchSession(true);
+          setEditorTitle(scratchBackup.title);
+          setEditorContent(scratchBackup.content);
+          setAutoSaveStatus('saved');
+          setLastAutoSavedAt(new Date(scratchBackup.updatedAt).toLocaleTimeString());
+        }
       }
     } catch {
-      // ignore initial offline fetch error
+      // Restore local scratchpad backup even when offline
+      if (!activeDraft) {
+        const scratchBackup = readDraftBackup(null);
+        if (scratchBackup && (scratchBackup.title.trim() || scratchBackup.content.trim())) {
+          lastSavedSnapshotRef.current = {
+            draftId: null,
+            title: scratchBackup.title,
+            content: scratchBackup.content,
+          };
+          setIsScratchSession(true);
+          setEditorTitle(scratchBackup.title);
+          setEditorContent(scratchBackup.content);
+          setAutoSaveStatus('saved');
+          setLastAutoSavedAt(new Date(scratchBackup.updatedAt).toLocaleTimeString());
+        }
+      }
     } finally {
       setLoadingDrafts(false);
     }
@@ -787,6 +993,14 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
   };
 
   const handleSelectDraft = (draft: CreativeDraft) => {
+    const localBackup = readDraftBackup(draft.id);
+    const serverMs = new Date(draft.updatedAt).getTime() || 0;
+    const backupMs = localBackup ? new Date(localBackup.updatedAt).getTime() || 0 : 0;
+    const hasNewerBackup =
+      Boolean(localBackup) &&
+      backupMs > serverMs &&
+      (localBackup!.title !== draft.title || localBackup!.content !== draft.content);
+
     lastSavedSnapshotRef.current = {
       draftId: draft.id,
       title: draft.title,
@@ -794,9 +1008,9 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
     };
     setActiveDraft(draft);
     setIsScratchSession(false);
-    setEditorTitle(draft.title);
-    setEditorContent(draft.content);
-    setAutoSaveStatus('idle');
+    setEditorTitle(hasNewerBackup ? localBackup!.title : draft.title);
+    setEditorContent(hasNewerBackup ? localBackup!.content : draft.content);
+    setAutoSaveStatus(hasNewerBackup ? 'pending' : 'idle');
     setDrafterNotice(null);
   };
 
@@ -871,6 +1085,9 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
           title: updated.draft.title,
           content: updated.draft.content,
         };
+        clearDraftBackup(null);
+        writeDraftBackup(updated.draft.id, updated.draft.title, updated.draft.content);
+        removeDraftFromSyncQueue(updated.draft.id);
         setDrafts(prev => [updated.draft, ...prev.filter(d => d.id !== updated.draft.id)]);
         setActiveDraft(updated.draft);
         setIsScratchSession(false);
@@ -905,6 +1122,8 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
         title: savedTitle,
         content: editorContent,
       };
+      writeDraftBackup(res.draft.id, savedTitle, editorContent);
+      removeDraftFromSyncQueue(res.draft.id);
       setDrafts(prev => prev.map(d => (d.id === res.draft.id ? res.draft : d)));
       setActiveDraft(res.draft);
       setAutoSaveStatus('saved');
@@ -926,6 +1145,8 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
   const handleDeleteDraft = async (id: string) => {
     try {
       await api.deleteCreativeDraft(id);
+      clearDraftBackup(id);
+      removeDraftFromSyncQueue(id);
       const next = drafts.filter(d => d.id !== id);
       setDrafts(next);
       if (activeDraft?.id === id) {
@@ -3451,7 +3672,7 @@ export const SagaStudioView: React.FC<SagaStudioViewProps> = ({
                                   <span>Unsaved · auto-saves in 3s</span>
                                 </>
                               ) : autoSaveStatus === 'error' ? (
-                                <span>Auto-save failed (saved locally)</span>
+                                <span>Saved locally · queued for sync</span>
                               ) : autoSaveStatus === 'saved' && lastAutoSavedAt ? (
                                 <>
                                   <Check className="w-3 h-3" />

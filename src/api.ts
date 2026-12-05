@@ -41,14 +41,6 @@ import {
   CloudStackRecord,
   HostedDomainRecord,
   RaAreaDefinition,
-  CreditActionKey,
-  CreditAccountSummary,
-  CreditPack,
-  CreditTopUpRequest,
-  CreditTransaction,
-  CreditWalletState,
-  PaymentMethodConfig,
-  RedeemCodeEntry,
   SovereignLockStatus,
   BrainState,
   BrainConfig,
@@ -97,7 +89,6 @@ import {
 } from './types.js';
 
 const LEGACY_TOKEN_KEY = 'ra_access_token';
-const GUEST_CREDIT_TOKEN_KEY = 'ra_guest_credit_token';
 // Keep Admin Bearer session tokens strictly in JS memory rather than localStorage/sessionStorage
 let inMemoryAdminToken = '';
 let firebaseTokenGetter: (() => Promise<string | null>) | null = null;
@@ -125,22 +116,6 @@ export const authStorage = {
   },
   setFirebaseTokenGetter(getter: (() => Promise<string | null>) | null) {
     firebaseTokenGetter = getter;
-  },
-  getGuestCreditToken(): string {
-    if (typeof window === 'undefined') return '';
-    try {
-      return window.localStorage.getItem(GUEST_CREDIT_TOKEN_KEY) || '';
-    } catch {
-      return '';
-    }
-  },
-  setGuestCreditToken(token: string) {
-    if (typeof window === 'undefined' || !token) return;
-    try {
-      window.localStorage.setItem(GUEST_CREDIT_TOKEN_KEY, token.trim());
-    } catch {
-      // ignore storage restriction
-    }
   },
 };
 
@@ -237,8 +212,6 @@ async function downloadBookBinary(
       // ignore token refresh error
     }
   }
-  const guestToken = authStorage.getGuestCreditToken();
-  if (guestToken) headers.set('X-Ra-Credit-Token', guestToken);
 
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -301,10 +274,6 @@ async function apiFetch<T>(endpoint: string, options: RequestInit = {}): Promise
     }
   }
 
-  const guestCreditToken = authStorage.getGuestCreditToken();
-  if (guestCreditToken) {
-    headers.set('X-Ra-Credit-Token', guestCreditToken);
-  }
   headers.set('X-Requested-With', 'Zaric-App');
 
   const method = (options.method || 'GET').toUpperCase();
@@ -320,33 +289,7 @@ async function apiFetch<T>(endpoint: string, options: RequestInit = {}): Promise
         headers,
       });
 
-      const issuedGuestToken = res.headers.get('X-Ra-Credit-Token');
-      if (issuedGuestToken) {
-        authStorage.setGuestCreditToken(issuedGuestToken);
-      }
-
-      if (res.status === 402 && typeof window !== 'undefined') {
-        const cloned = res.clone();
-        cloned
-          .json()
-          .then(data => {
-            window.dispatchEvent(new CustomEvent('ra-credits-exhausted', { detail: data }));
-          })
-          .catch(() => {
-            window.dispatchEvent(new CustomEvent('ra-credits-exhausted'));
-          });
-      }
-
       const result = await parseJsonResponse<T>(res);
-
-      if (
-        method === 'POST' &&
-        !endpoint.startsWith('/api/credits/') &&
-        typeof window !== 'undefined'
-      ) {
-        window.dispatchEvent(new CustomEvent('ra-credits-refresh'));
-      }
-
       return result;
     } catch (err: any) {
       lastError = err;
@@ -1584,122 +1527,6 @@ export const api = {
   clearArchitectChat: () =>
     apiFetch<{ success: boolean }>('/api/architect/clear-chat', {
       method: 'POST',
-    }),
-
-  // Credits & Monetization
-  getCreditWallet: async () => {
-    const res = await apiFetch<{ success: boolean; wallet: CreditWalletState }>('/api/credits/me');
-    if (res.wallet?.guestToken) {
-      authStorage.setGuestCreditToken(res.wallet.guestToken);
-    }
-    return res;
-  },
-  createCreditCheckout: (packId: string) =>
-    apiFetch<{
-      success: boolean;
-      stripeConfigured: boolean;
-      sessionId: string;
-      url: string;
-    }>('/api/credits/checkout', {
-      method: 'POST',
-      body: JSON.stringify({
-        packId,
-        returnUrl: typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined,
-      }),
-    }),
-  verifyCreditCheckout: (sessionId: string) =>
-    apiFetch<{
-      success: boolean;
-      alreadyFulfilled: boolean;
-      creditsAdded: number;
-      wallet: CreditWalletState;
-    }>('/api/credits/verify-checkout', {
-      method: 'POST',
-      body: JSON.stringify({ sessionId }),
-    }),
-  redeemCreditCode: (code: string) =>
-    apiFetch<{
-      success: boolean;
-      creditsAdded: number;
-      newBalance: number;
-      code: string;
-      wallet: CreditWalletState;
-    }>('/api/credits/redeem', {
-      method: 'POST',
-      body: JSON.stringify({ code }),
-    }),
-  requestCreditTopUp: (params: {
-    packId: string;
-    paymentMethod: string;
-    paymentReference: string;
-  }) =>
-    apiFetch<{
-      success: boolean;
-      request: CreditTopUpRequest;
-      wallet: CreditWalletState;
-    }>('/api/credits/request-topup', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    }),
-  getAdminCreditOverview: () =>
-    apiFetch<{
-      success: boolean;
-      stripeConfigured: boolean;
-      stripeWebhookConfigured: boolean;
-      totalRevenueCents: number;
-      totalAccounts: number;
-      memberAccounts: number;
-      guestAccounts: number;
-      totalPurchasedCredits: number;
-      totalSpentCredits: number;
-      accounts: CreditAccountSummary[];
-      pendingEmailGrants: Record<string, { credits: number; updatedAt: string; note?: string }>;
-      redeemCodes: RedeemCodeEntry[];
-      topUpRequests: CreditTopUpRequest[];
-      settings: {
-      billingEnabled: boolean;
-      starterCreditsMember: number;
-      starterCreditsGuest: number;
-      actionCosts: Record<CreditActionKey, number>;
-      packs: CreditPack[];
-      paymentMethods: PaymentMethodConfig;
-    };
-    recentTransactions: CreditTransaction[];
-  }>('/api/credits/admin/overview'),
-  adminGrantCredits: (params: { targetAccountOrEmail: string; creditsDelta: number; note?: string }) =>
-    apiFetch<{
-      success: boolean;
-      appliedImmediately: boolean;
-      newBalance?: number;
-      pendingEmail?: string;
-    }>('/api/credits/admin/grant', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    }),
-  adminCreateRedeemCode: (params: { credits: number; priceCents?: number; label?: string }) =>
-    apiFetch<{ success: boolean; entry: RedeemCodeEntry }>('/api/credits/admin/redeem-codes', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    }),
-  adminResolveTopUpRequest: (requestId: string, approve: boolean) =>
-    apiFetch<{ success: boolean; request: CreditTopUpRequest }>(
-      `/api/credits/admin/topup-requests/${encodeURIComponent(requestId)}/resolve`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ approve }),
-      }
-    ),
-  adminUpdateCreditConfig: (params: {
-    billingEnabled?: boolean;
-    starterCreditsMember?: number;
-    starterCreditsGuest?: number;
-    actionCosts?: Partial<Record<CreditActionKey, number>>;
-    packs?: CreditPack[];
-    paymentMethods?: PaymentMethodConfig;
-  }) =>
-    apiFetch<{ success: boolean }>('/api/credits/admin/config', {
-      method: 'PUT',
-      body: JSON.stringify(params),
     }),
   getSovereignStatus: () =>
     apiFetch<{ success: boolean; status: SovereignLockStatus }>('/api/sovereign/status'),

@@ -12,7 +12,6 @@ import { SystemSettingsView, SystemSubTab } from './components/SystemSettingsVie
 import { IosSiriStudio } from './components/IosSiriStudio.js';
 import { SelfArchitectView } from './components/SelfArchitectView.js';
 import { AdminAuthModal } from './components/AdminAuthModal.js';
-import { CreditsModal } from './components/CreditsModal.js';
 import { OfflineIndicator } from './components/OfflineIndicator.js';
 import { CommandBarModal } from './components/CommandBarModal.js';
 import {
@@ -22,7 +21,7 @@ import {
   THEME_COLOR_STORAGE_KEY,
 } from './components/ThemeColorPicker.js';
 import { RaCommandAction, tryParseLocalCommands } from './lib/raCommands.js';
-import { ConversationSession, CreditWalletState, SystemStatus } from './types.js';
+import { ConversationSession, SystemStatus } from './types.js';
 import { api, authStorage } from './api.js';
 import { usePhoneSelfUpdate } from './hooks/usePhoneSelfUpdate.js';
 import {
@@ -156,9 +155,6 @@ export default function App() {
   }>({ adminConfigured: false, envConfigured: false, ownerEmailBound: false, ownerEmail: null, isAdmin: false });
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
-  const [creditWallet, setCreditWallet] = useState<CreditWalletState | null>(null);
-  const [isCreditsModalOpen, setIsCreditsModalOpen] = useState(false);
-  const [creditsExhaustedNotice, setCreditsExhaustedNotice] = useState<string | null>(null);
   const [themeColor, setThemeColor] = useState<string>(() => {
     if (typeof window === 'undefined') return DEFAULT_RA_THEME_COLOR;
     return normalizeHexColor(window.localStorage.getItem(THEME_COLOR_STORAGE_KEY));
@@ -346,7 +342,7 @@ export default function App() {
           api.redeemPhonePairToken(phoneSyncToken)
             .then(async res => {
               authStorage.setToken(res.token);
-              await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
+              await refreshAuthSession();
               await syncOnLoginRef.current({ isFreshLogin: true, user: auth.currentUser });
               setActiveTab('ios');
               setCheckpointToast(`Phone Self-Update Bridge paired (${res.deviceLabel}).`);
@@ -366,7 +362,7 @@ export default function App() {
           api.pairIosProfile(devicePairToken)
             .then(async res => {
               authStorage.setToken(res.token);
-              await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
+              await refreshAuthSession();
               await syncOnLoginRef.current({ isFreshLogin: true, user: auth.currentUser });
               setCheckpointToast(`Signed in via ${res.deviceLabel} Owner Profile.`);
               setTimeout(() => setCheckpointToast(null), 5000);
@@ -376,22 +372,6 @@ export default function App() {
               setTimeout(() => setCheckpointToast(null), 5000);
             });
         }
-
-      const sessionId = params.get('checkout_session_id');
-      if (sessionId) {
-        api.verifyCreditCheckout(sessionId)
-          .then(res => {
-            setCreditWallet(res.wallet);
-            setCheckpointToast(`Added ${res.creditsAdded} credits to your wallet.`);
-            setTimeout(() => setCheckpointToast(null), 5000);
-          })
-          .catch(() => {})
-          .finally(() => {
-            params.delete('checkout_session_id');
-            const qs = params.toString();
-            window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
-          });
-      }
     }
 
     // Complete pending Firebase OAuth redirect login (used on iOS Home Screen standalone app)
@@ -405,7 +385,7 @@ export default function App() {
           if (res.isAdmin && res.token) {
             authStorage.setToken(res.token);
           }
-          await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
+          await refreshAuthSession();
           await syncOnLoginRef.current({ isFreshLogin: true, user: cred.user });
           setCheckpointToast(
             res.isAdmin
@@ -437,25 +417,12 @@ export default function App() {
     const handleCloudSyncDirty = () => {
       void pushCloudSnapshotRef.current({ targetUser: auth.currentUser });
     };
-    const handleCreditsRefresh = () => {
-      refreshCreditWallet();
-    };
-    const handleCreditsExhausted = (event: Event) => {
-      const custom = event as CustomEvent<{ error?: string }>;
-      setCreditsExhaustedNotice(
-        custom.detail?.error || 'You have run out of AI credits. Redeem a code or submit a top-up request to continue.'
-      );
-      setIsCreditsModalOpen(true);
-      refreshCreditWallet();
-    };
 
     document.addEventListener('visibilitychange', handleVisibilityOrOnline);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('online', handleVisibilityOrOnline);
     window.addEventListener('zaric-cloud-sync-dirty', handleCloudSyncDirty);
     window.addEventListener('zaric-book-updated', handleCloudSyncDirty);
-    window.addEventListener('ra-credits-refresh', handleCreditsRefresh);
-    window.addEventListener('ra-credits-exhausted', handleCreditsExhausted);
 
     const unsubAuth = onAuthStateChanged(auth, async user => {
       const prevUid = lastSeenAuthUidRef.current;
@@ -474,7 +441,7 @@ export default function App() {
           // Non-owner or offline; keep member session
         }
       }
-      await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
+      await refreshAuthSession();
       if (user) {
         void syncOnLoginRef.current({
           isFreshLogin: isFreshFirebaseSignIn,
@@ -490,8 +457,6 @@ export default function App() {
       window.removeEventListener('online', handleVisibilityOrOnline);
       window.removeEventListener('zaric-cloud-sync-dirty', handleCloudSyncDirty);
       window.removeEventListener('zaric-book-updated', handleCloudSyncDirty);
-      window.removeEventListener('ra-credits-refresh', handleCreditsRefresh);
-      window.removeEventListener('ra-credits-exhausted', handleCreditsExhausted);
     };
   }, []);
 
@@ -519,15 +484,6 @@ export default function App() {
     }
   };
 
-  const refreshCreditWallet = async () => {
-    try {
-      const res = await api.getCreditWallet();
-      setCreditWallet(res.wallet);
-    } catch {
-      // ignore transient error
-    }
-  };
-
   const handleSignOut = async () => {
     try {
       await pushCloudSnapshotRef.current({ targetUser: auth.currentUser });
@@ -545,7 +501,7 @@ export default function App() {
       // ignore
     }
     authStorage.clearToken();
-    await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
+    await refreshAuthSession();
   };
 
   const fetchInitialData = async () => {
@@ -553,7 +509,6 @@ export default function App() {
       fetchSystemStatus(),
       fetchConversations(),
       refreshAuthSession(),
-      refreshCreditWallet(),
     ]);
   };
 
@@ -742,11 +697,6 @@ export default function App() {
           setAutoOpenVoice(true);
           confirmations.push('Opened Voice Mode');
           break;
-        case 'open_credits':
-          setCreditsExhaustedNotice(null);
-          setIsCreditsModalOpen(true);
-          confirmations.push('Opened Credits & Monetization');
-          break;
         case 'open_auth':
           setIsAdminModalOpen(true);
           confirmations.push('Opened Sign In & Admin');
@@ -846,12 +796,7 @@ export default function App() {
           status={systemStatus}
           isAdmin={authSession.isAdmin}
           firebaseUser={firebaseUser}
-          creditsWallet={creditWallet}
           onOpenAdminModal={() => setIsAdminModalOpen(true)}
-          onOpenCreditsModal={() => {
-            setCreditsExhaustedNotice(null);
-            setIsCreditsModalOpen(true);
-          }}
           onOpenCommandBar={() => setIsCommandBarOpen(true)}
         />
       )}
@@ -871,11 +816,6 @@ export default function App() {
             adminConfigured={authSession.adminConfigured}
             firebaseUser={firebaseUser}
             onOpenAdminModal={() => setIsAdminModalOpen(true)}
-            creditsWallet={creditWallet}
-            onOpenCreditsModal={() => {
-              setCreditsExhaustedNotice(null);
-              setIsCreditsModalOpen(true);
-            }}
             onOpenCommandBar={() => setIsCommandBarOpen(true)}
             onOpenBridgeSettings={() => navigateToTab('mind', 'father')}
           />
@@ -1155,28 +1095,13 @@ export default function App() {
             : undefined
         }
         onAuthChanged={async () => {
-          await Promise.all([refreshAuthSession(), refreshCreditWallet()]);
+          await refreshAuthSession();
           await phoneSelfUpdate.syncAndUpdateOnLogin({
             isFreshLogin: true,
             user: auth.currentUser,
           });
         }}
         onSignOut={handleSignOut}
-      />
-      <CreditsModal
-        isOpen={isCreditsModalOpen}
-        onClose={() => {
-          setIsCreditsModalOpen(false);
-          setCreditsExhaustedNotice(null);
-        }}
-        wallet={creditWallet}
-        isAdmin={authSession.isAdmin}
-        exhaustedNotice={creditsExhaustedNotice}
-        onWalletUpdated={w => setCreditWallet(w)}
-        onOpenSignIn={() => {
-          setIsCreditsModalOpen(false);
-          setIsAdminModalOpen(true);
-        }}
       />
       <CommandBarModal
         isOpen={isCommandBarOpen}

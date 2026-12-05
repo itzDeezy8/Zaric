@@ -1,8 +1,8 @@
 {
   "sovereigntyMode": false,
-  "startedAt": "2026-12-05T12:23:16.740Z",
+  "startedAt": "2026-12-05T12:44:19.950Z",
   "cycleCount": 0,
-  "automationRunCount": 30,
+  "automationRunCount": 33,
   "hotUpdateCount": 0,
   "repairCount": 17,
   "autoIntervalSec": 90,
@@ -13,25 +13,25 @@
     "name": "ZARIC",
     "online": true,
     "endpoint": "http://127.0.0.1:3000",
-    "latencyMs": 2,
+    "latencyMs": 5,
     "sovereigntyMode": false,
     "sandboxMode": "workspace_code",
-    "lastHeartbeatAt": "2026-12-05T12:23:00.957Z",
+    "lastHeartbeatAt": "2026-12-05T12:44:01.290Z",
     "consecutiveFailures": 0,
-    "indexedFilesCount": 99,
+    "indexedFilesCount": 95,
     "lastSnapshotId": "world-snap-1796199159667",
-    "lastHealthyAt": "2026-12-05T12:23:00.957Z",
+    "lastHealthyAt": "2026-12-05T12:44:01.290Z",
     "lastError": null
   },
   "raNode": {
     "name": "RA",
     "online": true,
     "endpoint": "https://ra-persistent-autonomous-ai-identity-107355442683.us-east1.run.app",
-    "latencyMs": 36,
+    "latencyMs": 38,
     "sovereigntyMode": false,
     "sandboxMode": "workspace_code",
-    "lastHeartbeatAt": "2026-12-05T12:23:00.957Z",
-    "lastHealthyAt": "2026-12-05T12:23:00.957Z",
+    "lastHeartbeatAt": "2026-12-05T12:44:01.290Z",
+    "lastHealthyAt": "2026-12-05T12:44:01.290Z",
     "consecutiveFailures": 0,
     "lastError": null
   },
@@ -51,19 +51,229 @@
       "Simulate GTA-scale open-world city loops (NPC routines, wanted dispatch, traffic/transit, property & trade) without heavy graphics bloat, grounded in Sarica / Book of Life",
       "Sync live Ra engine telemetry into real-time trade volume, currency stability, and resource distribution metrics while keeping 24/7 mutual heartbeat green"
     ],
-    "indexedFileCount": 99,
-    "totalCodeBytes": 3126909,
-    "lastIndexedAt": "2026-12-05T12:23:16.767Z",
+    "indexedFileCount": 95,
+    "totalCodeBytes": 3003719,
+    "lastIndexedAt": "2026-12-05T12:44:19.980Z",
     "fileTreeSample": [
       {
+        "path": "src/App.tsx",
+        "bytes": 43225,
+        "lines": 1115,
+        "area": "client_ui",
+        "symbols": [],
+        "updatedAt": "2026-12-05T12:38:17.761Z"
+      },
+      {
+        "path": "src/components/Header.tsx",
+        "bytes": 18793,
+        "lines": 449,
+        "area": "client_ui",
+        "symbols": [
+          "ActiveTab",
+          "Header"
+        ],
+        "updatedAt": "2026-12-05T12:38:17.254Z"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "bytes": 12144,
+        "lines": 323,
+        "area": "client_ui",
+        "symbols": [
+          "Sidebar"
+        ],
+        "updatedAt": "2026-12-05T12:38:05.616Z"
+      },
+      {
+        "path": "src/components/ModelConnections.tsx",
+        "bytes": 12884,
+        "lines": 315,
+        "area": "client_ui",
+        "symbols": [
+          "ModelConnections"
+        ],
+        "updatedAt": "2026-12-05T12:38:02.862Z"
+      },
+      {
+        "path": "src/lib/raCommands.ts",
+        "bytes": 20522,
+        "lines": 588,
+        "area": "client_ui",
+        "symbols": [
+          "RaCommandAction",
+          "RaCommandCatalogItem",
+          "RA_COMMAND_CATALOG",
+          "matchesCommandFuzzy",
+          "tryParseLocalCommands",
+          "tryParseChatControlCommand"
+        ],
+        "updatedAt": "2026-12-05T12:37:59.781Z"
+      },
+      {
+        "path": "src/api.ts",
+        "bytes": 80138,
+        "lines": 2490,
+        "area": "client_ui",
+        "symbols": [
+          "authStorage",
+          "ApiResponseError",
+          "parseJsonResponse",
+          "api"
+        ],
+        "updatedAt": "2026-12-05T12:37:57.145Z"
+      },
+      {
+        "path": "src/types.ts",
+        "bytes": 40002,
+        "lines": 1713,
+        "area": "shared_types",
+        "symbols": [
+          "ProviderType",
+          "TaskMode",
+          "IdentityProfile",
+          "MemoryCategory",
+          "MemoryItem",
+          "GroundingSource",
+          "ChatMessage",
+          "ConversationSession",
+          "ProviderConfig",
+          "WorkspaceFileNode",
+          "ProposedFileChange",
+          "WorkspaceProject",
+          "BackgroundTask",
+          "AuditLogEntry",
+          "SystemStatus",
+          "TestCaseResult",
+          "TestSuiteSummary",
+          "ResearchVerificationReport"
+        ],
+        "updatedAt": "2026-12-05T12:37:55.954Z"
+      },
+      {
+        "path": "server.ts",
+        "bytes": 278339,
+        "lines": 7646,
+        "area": "server_core",
+        "symbols": [],
+        "updatedAt": "2026-12-05T12:37:48.229Z"
+      },
+      {
+        "path": "server/test_runner.ts",
+        "bytes": 17039,
+        "lines": 489,
+        "area": "server_core",
+        "symbols": [
+          "TestCaseResult",
+          "TestSuiteSummary",
+          "RaTestSuiteRunner"
+        ],
+        "updatedAt": "2026-12-05T12:37:00.490Z"
+      },
+      {
+        "path": "server/identity.ts",
+        "bytes": 18578,
+        "lines": 245,
+        "area": "server_core",
+        "symbols": [
+          "INITIAL_IDENTITY",
+          "TASK_MODE_INSTRUCTIONS",
+          "CompileSystemPromptOptions",
+          "compileSystemPrompt"
+        ],
+        "updatedAt": "2026-12-05T12:37:00.256Z"
+      },
+      {
+        "path": "server/db.ts",
+        "bytes": 87187,
+        "lines": 2352,
+        "area": "server_core",
+        "symbols": [
+          "ResearchDocument",
+          "SessionSummary",
+          "RaDatabaseSchema",
+          "RaStorageEngine",
+          "db"
+        ],
+        "updatedAt": "2026-12-05T12:36:59.772Z"
+      },
+      {
+        "path": "server/adapters/index.ts",
+        "bytes": 1390,
+        "lines": 36,
+        "area": "server_core",
+        "symbols": [
+          "adapterRegistry"
+        ],
+        "updatedAt": "2026-12-05T12:36:58.818Z"
+      },
+      {
+        "path": "server/adapters/types.ts",
+        "bytes": 1616,
+        "lines": 58,
+        "area": "server_core",
+        "symbols": [
+          "CanonicalAdapterRequest",
+          "CanonicalAdapterResponse",
+          "ModelProviderAdapter"
+        ],
+        "updatedAt": "2026-12-05T12:36:55.885Z"
+      },
+      {
+        "path": "server/types.ts",
+        "bytes": 39236,
+        "lines": 1662,
+        "area": "shared_types",
+        "symbols": [
+          "ProviderType",
+          "TaskMode",
+          "IdentityProfile",
+          "MemoryCategory",
+          "MemoryItem",
+          "GroundingSource",
+          "ChatMessage",
+          "ConversationSession",
+          "ToolCall",
+          "ProposedFileChange",
+          "WorkspaceProject",
+          "BackgroundTask",
+          "AuditLogEntry",
+          "ProviderConfig",
+          "CanonicalContextPayload",
+          "CreativeGenre",
+          "CreativeSample",
+          "CreativeFeedbackEntry"
+        ],
+        "updatedAt": "2026-12-05T12:36:54.398Z"
+      },
+      {
+        "path": "server/sovereign.ts",
+        "bytes": 10796,
+        "lines": 310,
+        "area": "server_core",
+        "symbols": [
+          "exportStandaloneSovereignBundle"
+        ],
+        "updatedAt": "2026-12-05T12:36:53.454Z"
+      },
+      {
         "path": "src/components/ChatView.tsx",
-        "bytes": 72624,
-        "lines": 1755,
+        "bytes": 71572,
+        "lines": 1733,
         "area": "client_ui",
         "symbols": [
           "ChatView"
         ],
-        "updatedAt": "2026-12-05T12:22:45.589Z"
+        "updatedAt": "2026-12-05T12:26:19.674Z"
+      },
+      {
+        "path": "server/adapters/gemini.ts",
+        "bytes": 23643,
+        "lines": 643,
+        "area": "server_core",
+        "symbols": [
+          "GeminiAdapter"
+        ],
+        "updatedAt": "2026-12-05T12:26:19.095Z"
       },
       {
         "path": "src/components/DocsAnalyzerModal.tsx",
@@ -75,49 +285,6 @@
           "DocsAnalyzerModal"
         ],
         "updatedAt": "2026-12-05T12:22:10.755Z"
-      },
-      {
-        "path": "src/api.ts",
-        "bytes": 85621,
-        "lines": 2663,
-        "area": "client_ui",
-        "symbols": [
-          "authStorage",
-          "ApiResponseError",
-          "parseJsonResponse",
-          "api"
-        ],
-        "updatedAt": "2026-12-05T12:22:05.458Z"
-      },
-      {
-        "path": "server.ts",
-        "bytes": 295788,
-        "lines": 8077,
-        "area": "server_core",
-        "symbols": [],
-        "updatedAt": "2026-12-05T12:21:32.315Z"
-      },
-      {
-        "path": "server/adapters/gemini.ts",
-        "bytes": 23965,
-        "lines": 656,
-        "area": "server_core",
-        "symbols": [
-          "GeminiAdapter"
-        ],
-        "updatedAt": "2026-12-05T12:21:31.582Z"
-      },
-      {
-        "path": "server/adapters/types.ts",
-        "bytes": 1666,
-        "lines": 58,
-        "area": "server_core",
-        "symbols": [
-          "CanonicalAdapterRequest",
-          "CanonicalAdapterResponse",
-          "ModelProviderAdapter"
-        ],
-        "updatedAt": "2026-12-05T12:21:20.988Z"
       },
       {
         "path": "server/docs_analyzer.ts",
@@ -193,50 +360,6 @@
         "updatedAt": "2026-12-05T12:08:03.099Z"
       },
       {
-        "path": "src/App.tsx",
-        "bytes": 46386,
-        "lines": 1190,
-        "area": "client_ui",
-        "symbols": [],
-        "updatedAt": "2026-12-05T12:06:56.112Z"
-      },
-      {
-        "path": "src/lib/raCommands.ts",
-        "bytes": 20695,
-        "lines": 592,
-        "area": "client_ui",
-        "symbols": [
-          "RaCommandAction",
-          "RaCommandCatalogItem",
-          "RA_COMMAND_CATALOG",
-          "matchesCommandFuzzy",
-          "tryParseLocalCommands",
-          "tryParseChatControlCommand"
-        ],
-        "updatedAt": "2026-12-05T12:06:55.474Z"
-      },
-      {
-        "path": "src/components/Sidebar.tsx",
-        "bytes": 13685,
-        "lines": 356,
-        "area": "client_ui",
-        "symbols": [
-          "Sidebar"
-        ],
-        "updatedAt": "2026-12-05T12:06:35.736Z"
-      },
-      {
-        "path": "src/components/Header.tsx",
-        "bytes": 19783,
-        "lines": 472,
-        "area": "client_ui",
-        "symbols": [
-          "ActiveTab",
-          "Header"
-        ],
-        "updatedAt": "2026-12-05T12:06:33.482Z"
-      },
-      {
         "path": "src/components/SagaStudioView.tsx",
         "bytes": 190083,
         "lines": 4007,
@@ -247,19 +370,6 @@
           "SagaStudioView"
         ],
         "updatedAt": "2026-12-05T12:05:09.125Z"
-      },
-      {
-        "path": "server/identity.ts",
-        "bytes": 18617,
-        "lines": 245,
-        "area": "server_core",
-        "symbols": [
-          "INITIAL_IDENTITY",
-          "TASK_MODE_INSTRUCTIONS",
-          "CompileSystemPromptOptions",
-          "compileSystemPrompt"
-        ],
-        "updatedAt": "2026-12-05T12:02:52.378Z"
       },
       {
         "path": "server/self_architect.ts",
@@ -402,18 +512,6 @@
         "updatedAt": "2026-12-05T11:56:36.067Z"
       },
       {
-        "path": "server/test_runner.ts",
-        "bytes": 17043,
-        "lines": 489,
-        "area": "server_core",
-        "symbols": [
-          "TestCaseResult",
-          "TestSuiteSummary",
-          "RaTestSuiteRunner"
-        ],
-        "updatedAt": "2026-12-05T11:56:36.064Z"
-      },
-      {
         "path": "server/learner.ts",
         "bytes": 5505,
         "lines": 162,
@@ -440,16 +538,6 @@
         "area": "config",
         "symbols": [],
         "updatedAt": "2026-12-05T11:56:36.063Z"
-      },
-      {
-        "path": "server/adapters/index.ts",
-        "bytes": 1619,
-        "lines": 40,
-        "area": "server_core",
-        "symbols": [
-          "adapterRegistry"
-        ],
-        "updatedAt": "2026-12-05T11:56:36.062Z"
       },
       {
         "path": "src/lib/firebase.ts",
@@ -577,33 +665,6 @@
         "updatedAt": "2026-12-05T11:56:36.030Z"
       },
       {
-        "path": "server/types.ts",
-        "bytes": 40846,
-        "lines": 1740,
-        "area": "shared_types",
-        "symbols": [
-          "ProviderType",
-          "TaskMode",
-          "IdentityProfile",
-          "MemoryCategory",
-          "MemoryItem",
-          "GroundingSource",
-          "ChatMessage",
-          "ConversationSession",
-          "ToolCall",
-          "ProposedFileChange",
-          "WorkspaceProject",
-          "BackgroundTask",
-          "AuditLogEntry",
-          "ProviderConfig",
-          "CanonicalContextPayload",
-          "CreativeGenre",
-          "CreativeSample",
-          "CreativeFeedbackEntry"
-        ],
-        "updatedAt": "2026-12-05T11:56:36.026Z"
-      },
-      {
         "path": "tsconfig.json",
         "bytes": 587,
         "lines": 29,
@@ -640,16 +701,6 @@
           "decodeOwnerSessionCookieToken"
         ],
         "updatedAt": "2026-12-05T11:56:36.011Z"
-      },
-      {
-        "path": "src/components/CreditsModal.tsx",
-        "bytes": 50483,
-        "lines": 1104,
-        "area": "client_ui",
-        "symbols": [
-          "CreditsModal"
-        ],
-        "updatedAt": "2026-12-05T11:56:36.009Z"
       },
       {
         "path": "server/adapters/core.ts",
@@ -758,21 +809,6 @@
         "updatedAt": "2026-12-05T11:56:35.997Z"
       },
       {
-        "path": "server/credits.ts",
-        "bytes": 28920,
-        "lines": 892,
-        "area": "server_core",
-        "symbols": [
-          "DEFAULT_ACTION_COSTS",
-          "DEFAULT_CREDIT_PACKS",
-          "CreditActor",
-          "InsufficientCreditsError",
-          "creditLedger",
-          "verifyStripeWebhookSignature"
-        ],
-        "updatedAt": "2026-12-05T11:56:35.997Z"
-      },
-      {
         "path": "server/cloud_domain_forge.ts",
         "bytes": 37059,
         "lines": 1157,
@@ -784,25 +820,6 @@
           "cloudDomainForge"
         ],
         "updatedAt": "2026-12-05T11:56:35.996Z"
-      },
-      {
-        "path": "index.html",
-        "bytes": 2075,
-        "lines": 31,
-        "area": "public_asset",
-        "symbols": [],
-        "updatedAt": "2026-12-05T11:56:35.995Z"
-      },
-      {
-        "path": "src/components/MindStudioView.tsx",
-        "bytes": 3677,
-        "lines": 102,
-        "area": "client_ui",
-        "symbols": [
-          "MindSubTab",
-          "MindStudioView"
-        ],
-        "updatedAt": "2026-12-05T11:56:35.994Z"
       }
     ],
     "recentChanges": [
@@ -945,9 +962,9 @@
     ]
   },
   "latestAutomation": {
-    "id": "auto-1796473205989",
-    "startedAt": "2026-12-05T12:20:05.952Z",
-    "finishedAt": "2026-12-05T12:20:05.989Z",
+    "id": "auto-1796474643836",
+    "startedAt": "2026-12-05T12:44:03.791Z",
+    "finishedAt": "2026-12-05T12:44:03.836Z",
     "totalChecks": 8,
     "passedChecks": 8,
     "failedChecks": 0,
@@ -959,9 +976,9 @@
         "endpoint": "/",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 10,
-        "detail": "HTTP 200 in 10 ms (2335 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.962Z"
+        "latencyMs": 11,
+        "detail": "HTTP 200 in 11 ms (2335 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.802Z"
       },
       {
         "id": "api_health",
@@ -971,7 +988,7 @@
         "httpStatus": 200,
         "latencyMs": 5,
         "detail": "HTTP 200 in 5 ms (522 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.967Z"
+        "checkedAt": "2026-12-05T12:44:03.808Z"
       },
       {
         "id": "api_brain",
@@ -979,9 +996,9 @@
         "endpoint": "/api/brain/state",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 3,
-        "detail": "HTTP 200 in 3 ms (32941 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.971Z"
+        "latencyMs": 5,
+        "detail": "HTTP 200 in 5 ms (32941 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.814Z"
       },
       {
         "id": "api_memories",
@@ -989,9 +1006,9 @@
         "endpoint": "/api/memories",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 2,
-        "detail": "HTTP 200 in 2 ms (5765 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.973Z"
+        "latencyMs": 3,
+        "detail": "HTTP 200 in 3 ms (5765 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.818Z"
       },
       {
         "id": "api_personas",
@@ -999,9 +1016,9 @@
         "endpoint": "/api/personas",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 2,
-        "detail": "HTTP 200 in 2 ms (26892 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.976Z"
+        "latencyMs": 5,
+        "detail": "HTTP 200 in 5 ms (26892 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.824Z"
       },
       {
         "id": "api_saga",
@@ -1009,9 +1026,9 @@
         "endpoint": "/api/book-series/state",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 6,
-        "detail": "HTTP 200 in 6 ms (152210 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.984Z"
+        "latencyMs": 4,
+        "detail": "HTTP 200 in 4 ms (152210 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.830Z"
       },
       {
         "id": "api_bridge_status",
@@ -1019,9 +1036,9 @@
         "endpoint": "/api/bridge/status",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 3,
-        "detail": "HTTP 200 in 3 ms (5823 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.987Z"
+        "latencyMs": 2,
+        "detail": "HTTP 200 in 2 ms (7093 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.832Z"
       },
       {
         "id": "api_world_manifest",
@@ -1029,9 +1046,9 @@
         "endpoint": "/api/world-engine/manifest",
         "ok": true,
         "httpStatus": 200,
-        "latencyMs": 2,
-        "detail": "HTTP 200 in 2 ms (482 bytes)",
-        "checkedAt": "2026-12-05T12:20:05.989Z"
+        "latencyMs": 3,
+        "detail": "HTTP 200 in 3 ms (482 bytes)",
+        "checkedAt": "2026-12-05T12:44:03.836Z"
       }
     ]
   },
@@ -1047,6 +1064,87 @@
     }
   ],
   "changeLog": [
+    {
+      "id": "vw-1796474659983-knbl",
+      "timestamp": "2026-12-05T12:44:19.983Z",
+      "stage": "virtual_world",
+      "actor": "SYSTEM",
+      "title": "Virtual World 24/7 Runtime Started",
+      "detail": "Indexed 95 codebase files. Heartbeat every 30s.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474643836-q8jb",
+      "timestamp": "2026-12-05T12:44:03.836Z",
+      "stage": "automation",
+      "actor": "ZARIC",
+      "title": "Interface Automation (8/8 passed)",
+      "detail": "All 8 UI & API route sequences passed with healthy latency.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474638789-8t0z",
+      "timestamp": "2026-12-05T12:43:58.789Z",
+      "stage": "virtual_world",
+      "actor": "SYSTEM",
+      "title": "Virtual World 24/7 Runtime Started",
+      "detail": "Indexed 95 codebase files. Heartbeat every 30s.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474417723-nray",
+      "timestamp": "2026-12-05T12:40:17.723Z",
+      "stage": "virtual_world",
+      "actor": "SYSTEM",
+      "title": "Virtual World 24/7 Runtime Started",
+      "detail": "Indexed 95 codebase files. Heartbeat every 30s.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474391855-004q",
+      "timestamp": "2026-12-05T12:39:51.855Z",
+      "stage": "automation",
+      "actor": "ZARIC",
+      "title": "Interface Automation (8/8 passed)",
+      "detail": "All 8 UI & API route sequences passed with healthy latency.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474386365-sajz",
+      "timestamp": "2026-12-05T12:39:46.365Z",
+      "stage": "virtual_world",
+      "actor": "SYSTEM",
+      "title": "Virtual World 24/7 Runtime Started",
+      "detail": "Indexed 95 codebase files. Heartbeat every 30s.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474317675-hz87",
+      "timestamp": "2026-12-05T12:38:37.675Z",
+      "stage": "virtual_world",
+      "actor": "SYSTEM",
+      "title": "Virtual World 24/7 Runtime Started",
+      "detail": "Indexed 95 codebase files. Heartbeat every 30s.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474096875-n4ea",
+      "timestamp": "2026-12-05T12:34:56.875Z",
+      "stage": "automation",
+      "actor": "ZARIC",
+      "title": "Interface Automation (8/8 passed)",
+      "detail": "All 8 UI & API route sequences passed with healthy latency.",
+      "status": "ok"
+    },
+    {
+      "id": "vw-1796474091828-8u1u",
+      "timestamp": "2026-12-05T12:34:51.828Z",
+      "stage": "virtual_world",
+      "actor": "SYSTEM",
+      "title": "Virtual World 24/7 Runtime Started",
+      "detail": "Indexed 99 codebase files. Heartbeat every 30s.",
+      "status": "ok"
+    },
     {
       "id": "vw-1796473396768-cl9x",
       "timestamp": "2026-12-05T12:23:16.768Z",
@@ -1701,25 +1799,6 @@
       "actor": "SYSTEM",
       "title": "Virtual World 24/7 Runtime Started",
       "detail": "Indexed 89 codebase files. Heartbeat every 30s.",
-      "status": "ok"
-    },
-    {
-      "id": "vw-1796199159700-xor6",
-      "timestamp": "2026-12-02T08:12:39.700Z",
-      "stage": "virtual_world",
-      "actor": "SYSTEM",
-      "title": "Virtual World 24/7 Runtime Started",
-      "detail": "Indexed 89 codebase files. Heartbeat every 30s.",
-      "status": "ok"
-    },
-    {
-      "id": "vw-1796199159699-ga92",
-      "timestamp": "2026-12-02T08:12:39.699Z",
-      "stage": "heartbeat_repair",
-      "actor": "SYSTEM",
-      "title": "Saved Pre-Change Snapshot (89 files)",
-      "detail": "Virtual World startup baseline snapshot",
-      "snapshotId": "world-snap-1796199159667",
       "status": "ok"
     }
   ]

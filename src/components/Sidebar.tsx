@@ -10,14 +10,13 @@ import {
   ChevronRight,
   Smartphone,
   Wrench,
-  Coins,
   KeyRound,
   ShieldCheck,
   Settings,
   Terminal,
 } from 'lucide-react';
 import { ActiveTab } from './Header.js';
-import { ConversationSession, CreditWalletState, SystemStatus } from '../types.js';
+import { ConversationSession, SystemStatus } from '../types.js';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -32,9 +31,7 @@ interface SidebarProps {
   status: SystemStatus | null;
   isAdmin?: boolean;
   firebaseUser?: { email?: string | null; displayName?: string | null } | null;
-  creditsWallet?: CreditWalletState | null;
   onOpenAdminModal?: () => void;
-  onOpenCreditsModal?: () => void;
   onOpenCommandBar?: () => void;
 }
 
@@ -50,9 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteSession,
   isAdmin,
   firebaseUser,
-  creditsWallet,
   onOpenAdminModal,
-  onOpenCreditsModal,
   onOpenCommandBar,
 }) => {
   const navItems: Array<{
@@ -263,34 +258,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 );
               })}
 
-              {onOpenCreditsModal && (
-                <button
-                  onClick={() => {
-                    onOpenCreditsModal();
-                    if (window.innerWidth < 1024) onToggle();
-                  }}
-                  className="flex items-center justify-between gap-2 w-full min-h-[40px] px-3 py-2 rounded-xl text-xs bg-[#151522] hover:bg-[#1d1d2d] text-zinc-200 border border-[#262638] transition cursor-pointer mt-2"
-                  title={isAdmin ? 'Manage Credits & Monetization' : 'View credit balance or top up'}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <Coins className="w-4 h-4 text-amber-400 shrink-0" />
-                    {isOpen && (
-                      <span className="whitespace-nowrap">
-                        {isAdmin ? 'Credits & Monetize' : 'Credits'}
-                      </span>
-                    )}
-                  </span>
-                  {isOpen && (
-                    <span className="text-[11px] font-mono text-amber-300 shrink-0">
-                      {isAdmin
-                        ? 'Admin'
-                        : creditsWallet && !creditsWallet.billingEnabled
-                        ? 'Free'
-                        : `${creditsWallet?.balance ?? '—'} cr`}
-                    </span>
-                  )}
-                </button>
-              )}
             </div>
           </div>
 

@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   KeyRound,
   UserCheck,
-  Coins,
   Wrench,
   Terminal,
   RefreshCw,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import {
-  CreditWalletState,
   SystemStatus,
   UpdateBridgeHealthLevel,
   UpdateBridgeHealthStatus,
@@ -45,8 +43,6 @@ interface HeaderProps {
   adminConfigured?: boolean;
   firebaseUser?: { email?: string | null; displayName?: string | null } | null;
   onOpenAdminModal?: () => void;
-  creditsWallet?: CreditWalletState | null;
-  onOpenCreditsModal?: () => void;
   onOpenCommandBar?: () => void;
   onOpenBridgeSettings?: () => void;
 }
@@ -63,8 +59,6 @@ export const Header: React.FC<HeaderProps> = ({
   adminConfigured,
   firebaseUser,
   onOpenAdminModal,
-  creditsWallet,
-  onOpenCreditsModal,
   onOpenCommandBar,
   onOpenBridgeSettings,
 }) => {
@@ -417,23 +411,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Wrench className="w-3.5 h-3.5 shrink-0" />
               <span>Self-Update</span>
-            </button>
-          )}
-
-          {onOpenCreditsModal && (
-            <button
-              onClick={onOpenCreditsModal}
-              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#151522] hover:bg-[#1e1e2f] border border-[#2d2d42] hover:border-amber-500/40 text-zinc-200 text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer"
-              title={isAdmin ? 'Monetization, Payment Handles & Redeem Codes' : 'Credit Balance & Top-Up'}
-            >
-              <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>
-                {isAdmin
-                  ? 'Monetize'
-                  : creditsWallet && !creditsWallet.billingEnabled
-                  ? 'Free Mode'
-                  : `${creditsWallet?.balance ?? '—'} cr`}
-              </span>
             </button>
           )}
 

@@ -272,7 +272,7 @@ export class RaTestSuiteRunner {
         category: 'Model Orchestration',
         passed: true,
         durationMs: Date.now() - start,
-        assertionDetails: 'Validated uniform canonical payload across Gemini, OpenAI, Anthropic, and Local adapters.',
+        assertionDetails: 'Validated uniform canonical payload across Resident Core, Gemini, and Local adapters.',
       };
     } catch (err: any) {
       return {
